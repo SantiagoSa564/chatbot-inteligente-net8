@@ -1,0 +1,5 @@
+npm notice run test:real:browser
+npm notice run node scripts/verify-browser-real.cjs
+PASS real browser: API mode, JWT login/logout, memory-only token, PostgreSQL FAQ create/update/delete, inactive filtering, no JS exceptions.
+Screenshots: /tmp/opencode/nexus-real-browser
+SKIP real LLM generation: this suite sends no chat/provider requests.

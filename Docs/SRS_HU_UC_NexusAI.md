@@ -1,6 +1,6 @@
 # ESPECIFICACIÓN DE REQUISITOS DE SOFTWARE (SRS), HISTORIAS DE USUARIO (HU) Y CASOS DE USO (UC)
 
-> **Nota de implementación (20/11/2026):** este documento describe el diseño original, que planteaba SQL Server. La implementación se ejecuta finalmente sobre **PostgreSQL 17 con EF Core + Npgsql**, para desplegar en Supabase/Railway. Los requisitos funcionales, roles, contratos y reglas de negocio no cambian; solo el motor de base de datos. Ver `Docs/EJECUCION_REAL_LOCAL.md`.
+> **Nota de implementación (20/11/2026, actualizada 01/12/2026):** este documento describe el diseño original, que planteaba SQL Server. La implementación se ejecuta finalmente sobre **PostgreSQL 17 con EF Core + Npgsql**, para desplegar en Supabase/Railway. El frontend vigente usa **CSS semántico local (sin Tailwind)**, tipografía Inter y las librerías locales Marked/DOMPurify/Fuse.js; el modelo Gemini configurado por defecto es **2.5 Flash**. Los requisitos funcionales, roles, contratos y reglas de negocio no cambian; solo el motor de base de datos y la capa visual. Ver `Docs/EJECUCION_REAL_LOCAL.md` y `Docs/CHAT_LAYOUT_V0.md`.
 
 - **Proyecto:** Software de Chatbot Inteligente de Atención al Usuario (**NexusAI / Centro de Atención al Usuario**)
 - **Autor / Desarrollador:** Santiago Muñoz Salazar (`santiagomunozsa12@gmail.com`)
@@ -33,7 +33,7 @@ Desarrollar un aplicativo web con arquitectura **Clean Architecture** en C# (`.N
 #### 1.4.1 Objetivos Específicos
 1. Desarrollar un módulo seguro de registro y autenticación con **JWT (HMAC-SHA256)** y **BCrypt** para Administradores y Usuarios.
 2. Implementar un directorio público y módulo administrativo **CRUD de Preguntas Frecuentes (FAQs)** con filtrado por categoría y búsqueda instantánea.
-3. Integrar el motor de Inteligencia Artificial (`AiIntegrationService`) mediante `HttpClient` asíncrono con inyección de contexto **RAG** desde SQL Server y soporte multi-proveedor (**Google Gemini 1.5 Flash**, **OpenAI GPT-4o Mini**, **Pollinations AI** y respaldo local).
+3. Integrar el motor de Inteligencia Artificial (`AiIntegrationService`) mediante `HttpClient` asíncrono con inyección de contexto **RAG** desde PostgreSQL y soporte multi-proveedor (**Google Gemini 2.5 Flash**, **OpenAI GPT-4o Mini**, **Pollinations AI** y respaldo local).
 4. Diseñar un sistema de **Bitácora de Conversaciones** (`dbo.Conversaciones`) que registre automáticamente cada interacción vinculada a su `SessionId` (GUID) y `UsuarioId`.
 5. Proporcionar un módulo de **Auditoría Histórica** con indicadores KPI en tiempo real y exportación de reportes en formato **CSV**.
 
@@ -48,10 +48,10 @@ Desarrollar un aplicativo web con arquitectura **Clean Architecture** en C# (`.N
 | Capa / Componente | Tecnologías e Implementación |
 |---|---|
 | **Backend API REST** | C# 12, ASP.NET Core Web API (.NET 8.0), Controladores REST y DTOs con `DataAnnotations`. |
-| **Base de Datos y ORM** | Microsoft SQL Server (`ChatbotAtencionDB`) y Entity Framework Core 8.0 (Code-First, Migraciones, Data Seeder). |
+| **Base de Datos y ORM** | Diseño original: Microsoft SQL Server. Implementación actual: **PostgreSQL 17 con EF Core 8.0 + Npgsql** (Code-First, Migraciones, Data Seeder). |
 | **Seguridad** | `Microsoft.AspNetCore.Authentication.JwtBearer` (JWT HMAC-SHA256) y `BCrypt.Net-Next` v4.0.3. |
-| **Inteligencia Artificial** | `HttpClient` asíncrono (Timeout 30s) con **Google Gemini 1.5 Flash**, **OpenAI GPT-4o Mini**, **Pollinations LLM** y motor léxico local. |
-| **Frontend Web (SPA)** | HTML5, CSS3, Tailwind CSS y JavaScript ES6+ (`wwwroot/index.html`, `wwwroot/js/app.js`). |
+| **Inteligencia Artificial** | `HttpClient` asíncrono (Timeout 45s) con **Google Gemini 3.8 Flash**, **OpenAI GPT-4o Mini**, **Pollinations LLM** y motor léxico local. |
+| **Frontend Web (SPA)** | HTML5, CSS3 y JavaScript ES6+ con CSS semántico local, sin Tailwind (`wwwroot/index.html`, `wwwroot/js/app.js`). |
 
 ---
 
@@ -65,7 +65,10 @@ Desarrollar un aplicativo web con arquitectura **Clean Architecture** en C# (`.N
 | **Administrador (`Admin`)** | Administrador | Control total del CRUD de FAQs (crear, editar, activar/inactivar, eliminar), configurar el proveedor de IA, auditar bitácora y exportar CSV. |
 | **API Proveedor LLM** | Sistema Externo | Procesar el `System Prompt` con contexto RAG y devolver la respuesta en lenguaje natural. |
 
-### 2.2 Modelo Entidad-Relación (SQL Server `ChatbotAtencionDB`)
+### 2.2 Modelo Entidad-Relación (SQL Server `ChatbotAtencionDB` en el diseño original)
+
+> **Implementación actual:** el mismo modelo se creó en PostgreSQL 17 mediante EF Core/Npgsql, con tablas y columnas equivalentes (`Usuarios`, `Preguntas`, `Respuestas`, `Conversaciones`) y los mismos índices y reglas de borrado. La migración vigente es `20261120160314_InitialCreate`.
+
 - **`dbo.Usuarios`**: `Id` (PK, IDENTITY), `Nombre` (NVARCHAR(100)), `Email` (NVARCHAR(150), UNIQUE `IX_Usuarios_Email`), `PasswordHash` (NVARCHAR(MAX)), `Rol` (`Admin` / `User`), `FechaCreacion` (DATETIME2 UTC).
 - **`dbo.Preguntas`**: `Id` (PK, IDENTITY), `TextoPregunta` (NVARCHAR(500)), `Categoria` (NVARCHAR(100)), `EstadoActivo` (BIT DEFAULT 1).
 - **`dbo.Respuestas`**: `Id` (PK, IDENTITY), `PreguntaId` (FK -> `Preguntas.Id` `ON DELETE CASCADE`), `TextoRespuesta` (NVARCHAR(MAX)), `UltimaActualizacion` (DATETIME2 UTC).
@@ -193,7 +196,7 @@ Desarrollar un aplicativo web con arquitectura **Clean Architecture** en C# (`.N
 | **Entrada** | ChatRequestDto (JSON): • SessionId (Guid opcional; si es vacío o nulo se genera un nuevo Guid). • Mensaje (string, requerido, máx. 1500 caracteres). • Token JWT opcional en cabecera Authorization. |
 | **Salida** | ChatResponseDto (HTTP 200 OK): • ConversacionId (int), SessionId (Guid), UsuarioId (int? nullable). • PreguntaUsuario (string), RespuestaBot (string generada por IA), Timestamp (DateTime UTC). |
 | **Descripción** | Al recibir una consulta del usuario, AiIntegrationService recupera en tiempo real todas las preguntas frecuentes con EstadoActivo = true y sus respuestas oficiales desde SQL Server, construye dinámicamente un System Prompt institucional (arquitectura RAG ligera) e invoca de forma asíncrona mediante HttpClient el modelo de lenguaje (LLM) para producir una respuesta precisa, empática y en español. |
-| **Situaciones anormales** | • Mensaje vacío o superior a 1500 caracteres: Retorna HTTP 400 Bad Request. • Caída de red o Timeout (>30s) del proveedor externo de IA: Se captura HttpRequestException / TaskCanceledException, se registra en ILogger y se entrega respuesta de respaldo sin interrumpir la experiencia del usuario. |
+| **Situaciones anormales** | Mensaje vacío o superior a 1500 caracteres: HTTP 400. Gemini permite hasta cinco intentos ante 500/502/503/504 con pausas de 1 s, dentro de 45 s totales. Ante 429, error HTTP final o timeout se activa Pollinations (20 s). Si también falla, se devuelve un mensaje controlado. |
 
 ### RF9: Configuración Multi-Proveedor de IA (Gemini, OpenAI, Cloud LLM) y Motor de Respaldo
 | Campo | Especificación |
@@ -205,9 +208,9 @@ Desarrollar un aplicativo web con arquitectura **Clean Architecture** en C# (`.N
 | **¿Crítico?** | Sí |
 | **Prioridad** | Alta |
 | **Componentes asociados** | Modal de Preferencias del Servicio de Respuesta (#settings-modal) en Frontend. Configuración AiSettings en appsettings.json y métodos CallGeminiApiAsync / CallOpenAiApiAsync / CallFreeFallbackLlmAsync. |
-| **Entrada** | • Selección de proveedor: Servicio Automático Estándar (Pollinations OpenAI-compatible), Google Gemini 1.5 Flash o OpenAI GPT-4o Mini. • API Key opcional proporcionada por el administrador/usuario. |
+| **Entrada** | • Selección de proveedor: Servicio Automático Estándar (Pollinations OpenAI-compatible), Google Gemini 2.5 Flash o OpenAI GPT-4o Mini. • API Key opcional proporcionada por el administrador/usuario. |
 | **Salida** | • Preferencia persistida y enrutamiento dinámico de peticiones de inferencia hacia el proveedor seleccionado o hacia el motor local de coincidencias FAQ. |
-| **Descripción** | El sistema soporta múltiples motores de inferencia LLM tanto en Backend como en Frontend: Google Gemini 1.5 Flash, OpenAI GPT-4o Mini y un proveedor gratuito en la nube sin necesidad de API Key (Pollinations AI). Además, incorpora un algoritmo local de coincidencia léxica por tokens (findMatchingFaq) que garantiza respuestas inmediatas basadas en las FAQs oficiales incluso sin conexión al proveedor externo. |
+| **Descripción** | El sistema soporta múltiples motores de inferencia LLM tanto en Backend como en Frontend: Google Gemini 2.5 Flash, OpenAI GPT-4o Mini y un proveedor gratuito en la nube sin necesidad de API Key (Pollinations AI). Además, incorpora un algoritmo local de coincidencia léxica por tokens (findMatchingFaq) que garantiza respuestas inmediatas basadas en las FAQs oficiales incluso sin conexión al proveedor externo. |
 | **Situaciones anormales** | • API Key inválida o cuota agotada en Gemini/OpenAI: El sistema conmuta automáticamente al proveedor estándar o al motor local de FAQs sin perder la consulta. |
 
 ### RF10: Gestión de Múltiples Sesiones de Conversación y Temas Frecuentes Rápidos
@@ -337,7 +340,7 @@ Desarrollar un aplicativo web con arquitectura **Clean Architecture** en C# (`.N
 | **Alcance** | Aplica a RF8, RF9, RF11 y RF12 |
 | **¿Crítico?** | Sí |
 | **Prioridad** | Alta |
-| **Descripción** | Todas las operaciones de entrada/salida hacia SQL Server y servicios externos HTTP deben implementarse de forma asíncrona (Task / async / await). El cliente HttpClient tipado debe contar con un Timeout máximo de 30 segundos y bloques de captura controlada que activen respuestas de respaldo en caso de falla del proveedor LLM. |
+| **Descripción** | Las operaciones de entrada/salida hacia la base de datos y servicios HTTP son asíncronas (Task / async / await). El HttpClient tipado tiene un timeout de 45 s; Gemini comparte ese presupuesto entre todos sus intentos ante 500/502/503/504. Un 429 activa el respaldo sin insistir. Pollinations dispone de 20 s y sus fallos se convierten en un mensaje controlado. |
 | **Control de fallos** | Captura de HttpRequestException y TaskCanceledException registrando la traza en ILogger y activando el motor de respuesta de respaldo. |
 
 ### RNF4: Tiempo de Respuesta y Rendimiento en Consultas
@@ -350,7 +353,7 @@ Desarrollar un aplicativo web con arquitectura **Clean Architecture** en C# (`.N
 | **¿Crítico?** | Sí |
 | **Prioridad** | Alta |
 | **Descripción** | Las consultas de solo lectura en Entity Framework Core deben emplear .AsNoTracking() para evitar sobrecarga de seguimiento en memoria, y la base de datos SQL Server debe contar con índices en Email (IX_Usuarios_Email), PreguntaId (IX_Respuestas_PreguntaId), SessionId (IX_Conversaciones_SessionId) y UsuarioId. |
-| **Control de fallos** | Si el proveedor de IA supera los 10s en cliente o 30s en servidor, se aborta la espera y se entrega respuesta local inmediata. |
+| **Control de fallos** | Si el proveedor de IA supera los 45s en servidor o el cliente no obtiene respuesta en 70s, se aborta la espera y se entrega respuesta de respaldo o un mensaje controlado. |
 
 ### RNF5: Disponibilidad Continua 24/7 y Operación Híbrida (Online / Offline)
 | Campo | Especificación |

@@ -4,6 +4,8 @@
 
 > Estado vigente del frontend: integración visual del ZIP estático de v0 sobre la SPA original, sin frameworks ni cambios de backend. Pantalla completa sin marco exterior, Inter, superficies claras, acento violeta, bienvenida lavanda con ilustración local optimizada y FAQs activas reales. Tema oscuro mediante tokens; solo la preferencia visual `nexus_ui_theme` se persiste. Login renovado en su diálogo original; no existe formulario de registro ni se importó el registro simulado del ZIP. Conversaciones bajo demanda, separadas por modo e identidad. Solo Admin dispone de CRUD, registros locales, CSV y ajustes. Se conserva JWT en memoria, Marked + DOMPurify, Fuse.js, API real y demo explícita original. No hay gestión de usuarios ni métricas globales. Ver `design-system/nexusai/MASTER.md`, `Docs/INTERFAZ_Y_PRUEBAS.md` y `Docs/INTEGRACION_VISUAL_V0.md`. Las descripciones históricas posteriores no deben revertir estas decisiones. Los prototipos Figma y videos fueron eliminados por solicitud del usuario.
 
+> **Actualización 01/12/2026:** el backend ya envía al LLM los últimos seis intercambios de la misma sesión; `POST /api/chat/send` tiene rate limiting (20 solicitudes/minuto por IP, respuesta `429` con `Retry-After`); las credenciales reales ya no se guardan en `appsettings.json` y se exigen por variables de entorno o User Secrets. La IA real sigue pendiente de que el usuario configure una clave. Ver `Docs/API_ENDPOINTS.md` y `Docs/EJECUCION_REAL_LOCAL.md`.
+
 Copia y pega todo el contenido de este archivo en Gemini antes de hacerle cualquier pregunta sobre el proyecto.
 
 ---
@@ -38,16 +40,20 @@ El proyecto es entregable académico del **SENA, ficha 3413988, instructor Carlo
 
 ### Frontend
 - **HTML5 + CSS3 + JavaScript ES6 vanilla**, sin framework, sin bundler ni paso de compilación.
-- **Tailwind CSS vía CDN** (`cdn.tailwindcss.com`) solo como utilidad de layout.
-- **Design tokens propios** en `wwwroot/css/styles.css`, copiados de un `theme.css` externo: canvas `#f5f5f5`, paper `#ffffff`, ink `#0a0a0a`, mid-gray `#737373`, hairline `#e5e5e5`, acento ember `#e7000b`, tipografía **Geist / Geist Mono**, radios 6/10/14/18 px.
+- **Sin Tailwind ni CDN**: el layout usa CSS semántico local en `wwwroot/css/chat-v0.css` y `wwwroot/css/styles.css`.
+- **Design tokens vigentes**: canvas `#f8f9fc`, paper `#ffffff`, ink `#20212c`, acento violeta `#7051df`, tipografía **Inter** con fallback de sistema y monospace del sistema. Tema oscuro mediante tokens (`html[data-theme="dark"]`).
+- **Layout v0**: sidebar permanente de 265px, topbar de 70px, composer con «Base de conocimiento» y Enviar integrados. En móvil el sidebar pasa a drawer con foco confinado.
 - Servido como archivo estático desde `wwwroot` (`UseDefaultFiles()` + `UseStaticFiles()`), con `index.html` como raíz.
-- **SPA híbrida**: si se abre por HTTP contra la API usa `fetch('/api/...')`; si se abre como archivo local (`file://`) o la API no responde, cae a un modo demo con `localStorage` + LLM en el navegador.
+- **SPA híbrida**: si se sirve por HTTP contra la API usa `fetch('/api/...')`; el modo demo se elige explícitamente y no sustituye una autenticación real fallida.
+- Librerías locales autorizadas: **Marked 18.2.1**, **DOMPurify 3.4.18** y **Fuse.js 7.1.0** en `wwwroot/vendor`, sin CDN.
 
 ### IA
-- **Google Gemini 1.5 Flash** (`generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`) — proveedor por defecto.
+- **Google Gemini 2.5 Flash** (`generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`) — proveedor por defecto.
 - **OpenAI `gpt-4o-mini`** (`/v1/chat/completions`) como alternativa.
-- **Pollinations (`https://text.pollinations.ai/openai`)** como *fallback* gratuito sin API key cuando `AiSettings:ApiKey` está vacía o sigue con el placeholder.
+- **Pollinations** como *fallback* si no hay API key; el envío externo solo debe usarse con autorización y datos sintéticos.
+- El backend envía las FAQs activas y los últimos **6 intercambios** de la misma sesión (máximo 12 mensajes) para mantener contexto conversacional.
 - Parámetros de generación del backend: `temperature = 0.2`, `maxOutputTokens = 800`.
+- `POST /api/chat/send` está limitado a **20 solicitudes por minuto por IP** (configurable en `RateLimiting:Chat`); al superarlo responde `429` con `Retry-After`.
 
 ### Infraestructura y herramientas
 - **PostgreSQL 17** (contenedor `postgres:17` en Docker, o base gestionada en Supabase/Railway).
@@ -60,8 +66,10 @@ El proyecto es entregable académico del **SENA, ficha 3413988, instructor Carlo
 ```
 chatbot/
 ├── ChatbotApi.csproj
-├── Program.cs
-├── appsettings.json
+├── Program.cs                  → DI, JWT, rate limiting, seed
+├── appsettings.json            → sin credenciales reales
+├── compose.real.yml            → PostgreSQL 17 + API
+├── deploy/Dockerfile
 ├── Controllers/
 │   ├── AuthController.cs        → api/auth
 │   ├── ChatController.cs        → api/chat
@@ -79,11 +87,16 @@ chatbot/
 │   ├── DbInitializer.cs        → seed de usuarios y 5 FAQs
 │   └── database.sql            → DDL + DML histórico de SQL Server
 ├── Migrations/  20261120160314_InitialCreate(.Designer).cs, ApplicationDbContextModelSnapshot.cs
+├── database/supabase/          → esquema, datos y verificación para Supabase
+├── scripts/                    → verificación HTTP real y navegador real
+├── tests/                      → suite Playwright/Node con API simulada
 ├── wwwroot/
-│   ├── index.html              → SPA (chat, FAQs, historial)
-│   ├── css/styles.css          → design tokens + componentes
-│   ├── js/app.js               → lógica SPA, motor de respuesta, CRUD, CSV
-├── Docs/  SRS (.docx/.md), diagramas, Figma, video
+│   ├── index.html              → SPA (chat, ayuda, administración)
+│   ├── css/chat-v0.css         → layout v0
+│   ├── css/styles.css          → tokens + componentes compartidos
+│   ├── js/app.js               → lógica SPA, CRUD, CSV, demo
+│   └── vendor/                 → Marked, DOMPurify, Fuse.js locales
+├── Docs/                       → SRS, API, ejecución, diagramas y capturas
 └── design-system/nexusai/MASTER.md
 ```
 
@@ -134,62 +147,83 @@ Relaciones: `Usuario (1) → (N) Conversacion`, `Pregunta (1) → (N) Respuesta`
 | POST | `/api/faqs` | `Admin` | Crea pregunta + respuesta inicial. |
 | PUT | `/api/faqs/{id:int}` | `Admin` | Actualiza pregunta, categoría, estado y texto de la respuesta. |
 | DELETE | `/api/faqs/{id:int}` | `Admin` | Elimina la pregunta y sus respuestas. |
-| POST | `/api/chat/send` | anónimo (`[AllowAnonymous]`) | Recibe `{ sessionId?, mensaje }`, genera respuesta con RAG + LLM, guarda en `Conversaciones` y devuelve `ChatResponseDto`. Si no llega `sessionId`, el servidor genera un `Guid`. Si hay JWT válido, asocia `UsuarioId`. |
+| POST | `/api/chat/send` | anónimo (`[AllowAnonymous]`) | Recibe `{ sessionId?, mensaje }`, recupera los últimos 6 intercambios de esa sesión, genera respuesta con RAG + LLM, guarda en `Conversaciones` y devuelve `ChatResponseDto`. Si no llega `sessionId`, el servidor genera un `Guid`. Si hay JWT válido, asocia `UsuarioId`. Limitado a 20 solicitudes/minuto por IP. |
 | GET | `/api/chat/history/{sessionId:guid}` | anónimo | Historial cronológico de la sesión. |
 
-Validaciones: Data Annotations (`[Required]`, `[EmailAddress]`, `[MaxLength]`), `ModelState` → 400. Errores de auth → 401/403. Swagger en `/swagger` solo en Development.
+Validaciones: Data Annotations (`[Required]`, `[EmailAddress]`, `[MaxLength]`), `ModelState` → 400. Errores de auth → 401/403. Rate limit del chat → 429 con `Retry-After`. Swagger en `/swagger` solo en Development.
 
 ## 7. Cómo funciona el motor de IA (RAG ligero)
 
 1. `ChatController.SendMessage` valida el DTO, resuelve el `SessionId` y extrae `UsuarioId` del claim `NameIdentifier` si hay token.
-2. `AiIntegrationService.GenerateResponseAsync(mensaje)` consulta `Preguntas` con `EstadoActivo == true` e `Include(Respuestas)` (con `AsNoTracking`).
-3. Construye un **system prompt** en español que dice, en esencia: *"Eres NexusAI, asistente de atención al usuario; tono profesional, empático y conversacional. A) Responde con exactitud usando esta base oficial de FAQs: [...]. B) Conversa con naturalidad: saluda si te saludan, usa la base oficial para horarios/pagos/contraseñas/reembolsos/PQR, y para cultura general, tecnología, redacción o matemáticas responde de forma útil y al final recuerda que también ayudas con los servicios de atención. Responde siempre en español."*
-4. Elige proveedor según `AiSettings`: `OpenAI` → `CallOpenAiApiAsync`; cualquier otro valor → `CallGeminiApiAsync`. Si `ApiKey` está vacía o es el placeholder `TU_API_KEY_DE_GEMINI_O_OPENAI` → `CallFreeFallbackLlmAsync` (Pollinations).
-5. Manejo de errores: `HttpRequestException` → mensaje de intermitencia; `TaskCanceledException` → mensaje de timeout; `Exception` → mensaje genérico. Todo con `ILogger`.
-6. El controlador guarda la fila en `Conversaciones` y responde el DTO.
+2. Antes de llamar al proveedor, consulta en `Conversaciones` los últimos **6 intercambios** de la misma sesión (máximo 12 mensajes), ordenados cronológicamente, y los convierte en turnos `user` / `assistant`.
+3. `AiIntegrationService.GenerateResponseAsync(mensaje, historial)` consulta `Preguntas` con `EstadoActivo == true` e `Include(Respuestas)` (con `AsNoTracking`).
+4. Construye un **system prompt** en español que dice, en esencia: *"Eres NexusAI, asistente de atención al usuario; tono profesional, empático y conversacional. A) Responde con exactitud usando esta base oficial de FAQs: [...]. B) Conversa con naturalidad: saluda si te saludan, usa la base oficial para horarios/pagos/contraseñas/reembolsos/PQR, y para cultura general, tecnología, redacción o matemáticas responde de forma útil y al final recuerda que también ayudas con los servicios de atención. Responde siempre en español."*
+5. Normaliza el historial (descarta vacíos, evita roles consecutivos, garantiza que empiece por el usuario y termina con el mensaje actual) y elige proveedor según `AiSettings`: `OpenAI` → `CallOpenAiApiAsync`; cualquier otro valor → `CallGeminiApiAsync`. Si `ApiKey` está vacía o es el placeholder `TU_API_KEY_DE_GEMINI_O_OPENAI` → `CallFreeFallbackLlmAsync` (Pollinations).
+6. Manejo de errores: `HttpRequestException` → mensaje de intermitencia; `TaskCanceledException` → mensaje de timeout; `Exception` → mensaje genérico. Todo con `ILogger`.
+7. El controlador guarda la fila en `Conversaciones` y responde el DTO.
 
-Nota importante: **el backend no envía historial de turnos previos al LLM**; cada llamada es independiente y el contexto conversacional lo mantiene el frontend (modo demo) o no se mantiene (modo API). Es una mejora pendiente.
+Nota: **el backend sí envía historial de turnos previos al LLM**; el frontend de demo también mantiene su propio contexto local para el modo sin API.
 
 ## 8. Frontend (SPA)
 
-Tres vistas en una sola página, sin router:
+Una sola página con navegación por vistas/hash, sin router ni framework:
 
-1. **Consultas en Línea** — layout de mesa de ayuda en dos columnas: temas frecuentes + lista de conversaciones a la izquierda, hilo de mensajes tipo ticket a la derecha, textarea con Enter para enviar (`Shift+Enter` salto de línea), indicador de "escribiendo".
-2. **Preguntas Frecuentes** — tabla administrativa con buscador, filtros por categoría en píldoras, modal de creación/edición y borrado con confirmación. Crear/editar/eliminar exige `rol === 'Admin'`.
-3. **Historial de Registros** — bitácora de conversaciones con KPIs (total de consultas, sesiones, FAQs activas), exportación a CSV y limpieza del listado local.
+1. **Chat** — shell v0 a pantalla completa: sidebar de 265px con historial agrupado (Hoy / Ayer / Anteriores), búsqueda local y cuenta; topbar de 70px; bienvenida lavanda con sugerencias de FAQs activas; mensajes en burbujas; composer con «Base de conocimiento» y Enviar integrados. `Enter` envía y `Shift+Enter` inserta salto; máximo 1500 caracteres; se evitan envíos duplicados y se conserva el texto si falla la API.
+2. **Ayuda** — preguntas activas desplegables, búsqueda aproximada con Fuse.js y acción para llevar una pregunta al chat.
+3. **Administración** (solo Admin) — `#admin-shell` con menú propio: Preguntas/respuestas (tabla, filtros, CRUD y confirmaciones), Registros locales (KPI, CSV y limpieza local) y Ajustes del servicio (modal de proveedor).
+4. **Login** — diálogo original con JWT en memoria; no hay formulario de registro en la interfaz. «Volver al chat» conserva la sesión.
 
-Comportamiento híbrido:
-- Detecta backend con `GET /api/faqs`. Si responde, `isBackendOnline = true` y todo pasa por la API con `Authorization: Bearer`.
-- Si no, usa `localStorage` (`chatbot_v2_faqs`, `chatbot_v2_sessions`, `chatbot_v2_conversations`, `chatbot_v2_user`, `chatbot_v2_aiconfig`) y un motor de respuesta en el navegador: primero Gemini/OpenAI si el usuario cargó su API key en el modal "Conexión", luego Pollinations, y como último recurso coincidencia por tokens contra las FAQs (con lista de stopwords) y respuestas plantilla para saludos.
-- Login demo offline: `admin@chatbot.com / Admin123!` (Admin) y `usuario@chatbot.com / User123!` (User), iguales a las del seeder.
-- Tema claro por defecto, `localStorage` para persistir usuario y configuración de IA.
+Comportamiento:
+- Detecta la API con `GET /api/faqs`. Si responde, opera en modo API con `Authorization: Bearer`; si no, **no activa una demo silenciosa**: el usuario debe elegir «Usar demo local» explícitamente.
+- La demo usa `localStorage` con prefijo `nexus_v3_`, separado por modo e identidad; incluye motor local de FAQs y proveedores externos solo con consentimiento.
+- La única preferencia visual persistida es `nexus_ui_theme` (`light` o `dark`). Tokens, roles, JWT y claves no se guardan en `localStorage`.
+- Login demo offline: `admin@chatbot.com / Admin123!` (Admin) y `usuario@chatbot.com / User123!` (User); solo funcionan en modo demo. En modo API se usa el login real contra el backend.
+- Tema inicial según el sistema; el selector alterna claro/oscuro y respeta `prefers-reduced-motion`.
+- Respuestas del asistente con Marked + DOMPurify y lista restringida; si falta el sanitizador, se muestra texto plano.
 
 ## 9. Seguridad
 
 - Contraseñas **nunca** en texto plano: BCrypt con salt.
-- JWT firmado con `JwtSettings:SecretKey` (debe tener ≥ 32 caracteres), issuer `ChatbotAtencionApi`, audience `ChatbotAtencionClients`.
+- JWT firmado con `JwtSettings:SecretKey` (mínimo 32 caracteres), issuer `ChatbotAtencionApi`, audience `ChatbotAtencionClients`, `ClockSkew = 0`.
 - Claims: `NameIdentifier` (id), `Name`, `Email`, `Role`.
 - `[Authorize(Roles = "Admin")]` solo en las mutaciones de FAQs; lectura y chat son públicos.
 - El chat es anónimo por diseño (atención sin registro), pero si hay token se asocia al usuario.
-- Riesgos conocidos a tener en cuenta: secreto y connection string en `appsettings.json` (deberían ir en User Secrets / variables de entorno), CORS `AllowAll`, HTTPS redirect, y ausencia de rate limiting en `/api/chat/send`.
+- **Secretos fuera del repositorio:** `appsettings.json` deja vacíos `ConnectionStrings:DefaultConnection`, `JwtSettings:SecretKey` y `AiSettings:ApiKey`. La API falla al arrancar con un mensaje claro si faltan las variables de entorno o User Secrets.
+- **Rate limiting:** `POST /api/chat/send` permite 20 solicitudes/minuto por IP; al superar el límite responde `429` con `Retry-After: 60`.
+- **Historial al LLM:** se envían como máximo los últimos 6 intercambios de la misma sesión; no se mezclan sesiones.
+- Riesgos conocidos: CORS `AllowAll` (solo desarrollo), redirección HTTPS sin puerto TLS configurado en local, ausencia de refresh tokens, paginación del historial y rate limiting específico para login/registro. La demo no sustituye la autenticación real.
 
-## 10. Configuración (`appsettings.json`)
+## 10. Configuración y secretos
 
-- `ConnectionStrings:DefaultConnection` → `Server=localhost,1433;Database=ChatbotAtencionDB;User Id=sa;Password=...;TrustServerCertificate=True;`
-- `JwtSettings`: `SecretKey`, `Issuer`, `Audience`, `ExpirationInMinutes` (120).
-- `AiSettings`: `Provider` (`Gemini` | `OpenAI`), `ApiKey` (placeholder por defecto), `ApiUrl`.
-- Al arrancar, `Program.cs` ejecuta `DbInitializer.SeedAsync`, que hace `Database.MigrateAsync()` y siembra usuarios y 5 FAQs. Los errores de seed se registran en log y **no tumban la app**.
+`appsettings.json` conserva solo valores no sensibles y los defaults:
+
+```json
+{
+  "ConnectionStrings": { "DefaultConnection": "" },
+  "JwtSettings": { "SecretKey": "", "Issuer": "ChatbotAtencionApi", "Audience": "ChatbotAtencionClients", "ExpirationInMinutes": 120 },
+  "AiSettings": { "Provider": "Gemini", "ApiKey": "", "ApiUrl": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" },
+  "RateLimiting": { "Chat": { "PermitLimit": 20, "WindowSeconds": 60 } }
+}
+```
+
+Variables de entorno admitidas (Docker/despliegue):
+
+| Variable | Uso |
+|---|---|
+| `ConnectionStrings__DefaultConnection` | Cadena Npgsql de PostgreSQL. Obligatoria. |
+| `JwtSettings__SecretKey` | Firma JWT de al menos 32 caracteres. Obligatoria. |
+| `JwtSettings__Issuer` / `JwtSettings__Audience` | Emisor y audiencia. |
+| `AiSettings__Provider` | `Gemini` u `OpenAI`. |
+| `AiSettings__ApiUrl` | URL del endpoint del proveedor. |
+| `AiSettings__ApiKey` | Clave del proveedor; vacía/placeholder activa Pollinations. |
+| `RateLimiting__Chat__PermitLimit` | Solicitudes permitidas por ventana. |
+| `RateLimiting__Chat__WindowSeconds` | Duración de la ventana en segundos. |
+
+Para desarrollo local sin Docker se puede usar `dotnet user-secrets` (el proyecto ya tiene `UserSecretsId`) o un `appsettings.Development.json` ignorado por Git. No guardar secretos en `appsettings.json`.
+
+Al arrancar, `Program.cs` ejecuta `DbInitializer.SeedAsync`, que hace `Database.MigrateAsync()` y siembra usuarios y 5 FAQs. Los errores de seed se registran en log y **no tumban la app**.
 
 ## 11. Puesta en marcha
-
-```
-dotnet restore
-dotnet ef database update          # o ejecutar Data/database.sql
-dotnet run
-# API:     https://localhost:7xxx
-# Swagger: https://localhost:7xxx/swagger
-# Frontend: https://localhost:7xxx/  (wwwroot/index.html)
-```
 
 Entorno de referencia (Docker Compose con PostgreSQL 17 y la API):
 
@@ -197,9 +231,32 @@ Entorno de referencia (Docker Compose con PostgreSQL 17 y la API):
 docker compose --env-file "$HOME/.config/nexusai/real.env" -f compose.real.yml up --build -d --wait
 ```
 
+Abrir **http://localhost:5080**. El archivo externo `$HOME/.config/nexusai/real.env` debe contener los secretos locales (permisos `0600`, nunca en Git). La IA real solo se activa si se configura una clave válida.
+
+Con SDK .NET 8 instalado, la alternativa local exige las mismas variables:
+
+```
+export ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=NexusAI;Username=...;Password=..."
+export JwtSettings__SecretKey="una-clave-de-al-menos-32-caracteres"
+dotnet restore
+dotnet ef database update
+dotnet run
+# API:     https://localhost:7xxx
+# Swagger: https://localhost:7xxx/swagger
+# Frontend: https://localhost:7xxx/  (wwwroot/index.html)
+```
+
+Pruebas:
+
+```
+npm run test:real
+npm run test:real:browser
+npm test
+```
+
 Detalles y verificación real en `Docs/EJECUCION_REAL_LOCAL.md`.
 
-Credenciales sembradas: `admin@chatbot.com / Admin123!` (Admin) y `usuario@chatbot.com / User123!` (User).
+Credenciales sembradas: `admin@chatbot.com / Admin123!` (Admin) y `usuario@chatbot.com / User123!` (User). Son de desarrollo; no usar en producción.
 
 ## 12. Requisitos del SRS (trazabilidad)
 
@@ -221,11 +278,15 @@ Credenciales sembradas: `admin@chatbot.com / Admin123!` (Admin) y `usuario@chatb
 
 ## 14. Estado actual y limitaciones conocidas (sé honesto sobre esto)
 
-- El proyecto **se ha compilado y ejecutado** con Docker (SDK .NET 8 dentro del contenedor). Pasaron 33 pruebas de interfaz, 20 verificaciones HTTP reales y el flujo Playwright real contra PostgreSQL 17.
+- El proyecto **se ha compilado y ejecutado** con Docker (SDK .NET 8 dentro del contenedor). Pasaron **33/33** pruebas de interfaz, **20/20** verificaciones HTTP reales y el flujo Playwright real contra PostgreSQL 17.
+- El **historial al LLM** y el **rate limiting** se implementaron y verificaron el 01/12/2026. El historial se comprobó con un proveedor simulado local: la segunda petición incluyó la pregunta y la respuesta anteriores. El límite del chat devolvió `429` con `Retry-After: 60` tras 20 solicitudes.
+- Los secretos reales ya no están en `appsettings.json`; la API exige variables de entorno o User Secrets. El entorno Docker los toma de `$HOME/.config/nexusai/real.env`.
 - El host no tiene SDK de .NET instalado: la compilación y `dotnet ef` se ejecutan en contenedores `mcr.microsoft.com/dotnet/sdk:8.0`.
-- La IA real sigue pendiente: no se enviaron mensajes a proveedores.
+- **La IA real sigue pendiente:** no se enviaron mensajes a Gemini/OpenAI. Sin clave, el servicio usaría Pollinations como respaldo; no se ha autorizado ese envío en las pruebas.
+- **Despliegue público pendiente:** Railway no tiene un servicio activo; la base está preparada para Supabase.
 - El frontend funciona en modo demo sin backend, lo cual puede enmascarar errores de integración.
-- Pendientes técnicos: enviar historial al LLM, tests automatizados, rate limiting, mover secretos a User Secrets, paginación en el historial, refresh tokens, y validación de unicidad de email a nivel de índice.
+- Pendientes técnicos: refresh tokens, paginación del historial, validación de unicidad de email a nivel de índice, rate limiting para login/registro, CORS restringido, TLS/producción y revisión manual ampliada de accesibilidad (Firefox/Safari, lector de pantalla, zoom real, teclado virtual).
+- Pruebas automatizadas de navegador y HTTP ya existen; no hay proyecto de pruebas unitarias C# ni un proveedor LLM real en la suite.
 
 ## 15. Reglas para tus respuestas
 

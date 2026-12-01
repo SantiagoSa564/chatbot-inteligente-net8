@@ -498,7 +498,7 @@ async function handleChatSubmit(event) {
   try {
     let dto;
     if (mode === 'api') {
-      dto = await request(`${API_BASE}/chat/send`, apiOptions('POST', { sessionId: session.sessionId, mensaje: text }));
+      dto = await request(`${API_BASE}/chat/send`, apiOptions('POST', { sessionId: session.sessionId, mensaje: text }), 70000);
       if (!validHistory([dto])) throw new ServiceError('La respuesta recibida no es válida. Compruebe el historial antes de repetir la consulta.');
     } else {
       const reply = await generateDemoReply(text, session.messages);
@@ -722,7 +722,7 @@ function renderHistoryTable() {
     for (const id of ['kpi-total-chats', 'kpi-unique-sessions', 'kpi-active-faqs']) $(id).textContent = '—';
     syncControls(); return;
   }
-  $('history-scope').textContent = mode === 'api' ? 'Copia local de respuestas confirmadas por la API para la identidad actual. No es el historial global de SQL Server.' : 'Datos locales de la demo, separados de la API. Las cifras solo describen esta bitácora del navegador.';
+  $('history-scope').textContent = mode === 'api' ? 'Copia local de respuestas confirmadas por la API para la identidad actual. No es el historial global del servidor.' : 'Datos locales de la demo, separados de la API. Las cifras solo describen esta bitácora del navegador.';
   $('kpi-total-chats').textContent = conversationsDb.length;
   $('kpi-unique-sessions').textContent = new Set(conversationsDb.map(c => c.sessionId)).size;
   $('kpi-active-faqs').textContent = faqsState.filter(f => f.estadoActivo).length;
@@ -751,10 +751,10 @@ function exportHistoryCsv() {
 }
 async function clearHistoryLog() {
   if (!isAdmin() || operationBusy || chatBusy || checking || !conversationsDb.length) return;
-  if (!await confirmAction('Limpiar historial local', 'Se vaciará únicamente esta bitácora en este navegador. No se borran las conversaciones del panel ni los registros de SQL Server.', 'Limpiar historial local')) return;
+  if (!await confirmAction('Limpiar historial local', 'Se vaciará únicamente esta bitácora en este navegador. No se borran las conversaciones del panel ni los registros del servidor.', 'Limpiar historial local')) return;
   if (unreadableKeys.has(cacheKey('history'))) { report('No se borró el almacenamiento que no se pudo leer. Revíselo antes de continuar.'); return; }
   if (!store(cacheKey('history'), [])) return;
-  conversationsDb = []; renderHistoryTable(); showToast('Bitácora local vaciada. SQL Server no fue modificado.');
+  conversationsDb = []; renderHistoryTable(); showToast('Bitácora local vaciada. El servidor no fue modificado.');
 }
 
 function openAuthModal() {

@@ -1,0 +1,26 @@
+npm notice run test:real
+npm notice run node scripts/verify-real.cjs
+Real local API integration checks (no mocks). AI calls require --ai.
+PASS SPA served by ASP.NET Core
+PASS static frontend and local dependencies served
+PASS GET /api/faqs → 200
+PASS POST /api/auth/login → 401
+PASS POST /api/auth/login → 200
+PASS POST /api/auth/register → 201
+INFO One test User remains in the isolated development database; its password/token are not logged.
+PASS POST /api/auth/register → 409
+PASS POST /api/auth/login → 200
+PASS POST /api/faqs → 401
+PASS POST /api/faqs → 403
+PASS POST /api/faqs → 201
+PASS GET /api/faqs → 200
+PASS GET /api/faqs/19 → 404
+PASS GET /api/faqs/19 → 404
+PASS PUT /api/faqs/19 → 200
+PASS GET /api/faqs/19 → 200
+PASS POST /api/chat/send → 400
+PASS GET /api/chat/history/29548a47-fe0a-491c-b74d-e0cfcc3944e0 → 200
+SKIP Real AI generation: --ai not requested. No provider request sent.
+PASS DELETE /api/faqs/19 → 204
+PASS GET /api/faqs/19 → 404
+RESULT 20 checks passed; no tokens or keys written to browser storage or output.

@@ -108,18 +108,20 @@ Además de las pruebas de seguridad/API originales, se verifica explícitamente:
 - Preferencias de visitante sin acceso a proveedores y sin solicitudes simuladas.
 - Responsive/axe, temas, sanitización, CSV, duplicados, errores y sesión de origen.
 
-`node --check wwwroot/js/app.js` y `git diff --check` se ejecutaron sin errores. Las comprobaciones del servidor real siguen pendientes; los endpoints de las pruebas se interceptan en Playwright.
+`node --check wwwroot/js/app.js` y `git diff --check` se ejecutaron sin errores. Las comprobaciones del servidor real se hicieron después: **20/20 HTTP reales**, flujo Playwright real y **33/33** pruebas de interfaz. Los endpoints de la suite `npm test` siguen interceptándose en Playwright; no son pruebas del servidor.
 
 Las láminas de comparación y las capturas individuales seleccionadas se revisaron visualmente: bienvenida e intercambio de escritorio claros, intercambio móvil oscuro y vistas finales individuales. No se declara equivalencia pixel-perfect ni validación real del backend.
 
-## Pendientes de entorno
+## Estado del entorno (actualizado 01/12/2026)
 
-Actualización posterior: ya se ejecutó el entorno Docker .NET 8 + SQL Server, con 20 verificaciones HTTP reales y el flujo real de navegador aprobados. Después el backend se migró a **PostgreSQL 17** (Npgsql) y se repitieron: 20 verificaciones HTTP, flujo Playwright real y 33 pruebas de interfaz. Ver `Docs/EJECUCION_REAL_LOCAL.md`. Las limitaciones siguientes eran las del momento de reconstruir el layout; proveedores IA, TLS y revisión manual ampliada siguen pendientes.
+El entorno Docker .NET 8 + PostgreSQL 17 está validado: 20 verificaciones HTTP reales, flujo Playwright real y 33 pruebas de interfaz aprobadas. También se validaron el rate limiting del chat (`429` + `Retry-After`) y el envío de los últimos seis intercambios al LLM con un proveedor simulado local. Ver `Docs/EJECUCION_REAL_LOCAL.md`.
 
-- Build/ejecución ASP.NET Core .NET 8 y PostgreSQL reales: no disponibles en ese momento (ya validados después).
-- JWT emitido por backend, persistencia y proveedores de IA reales: el JWT y la persistencia ya se validaron; los proveedores de IA siguen sin probarse.
-- Firefox/Safari, lector de pantalla, zoom real y teclado virtual: revisión manual pendiente.
-- Derechos de publicación de imágenes entregadas en el ZIP, como se indica en `wwwroot/images/nexusai/README.md`.
+Siguen pendientes:
+
+- **IA real:** no se enviaron mensajes a Gemini/OpenAI; falta una clave y autorización explícita. Sin clave, el código conserva Pollinations como respaldo.
+- **TLS/producción, carga y expiración temporal real del JWT:** no validados.
+- **Firefox/Safari, lector de pantalla, zoom real y teclado virtual:** revisión manual pendiente.
+- **Derechos de publicación** de las imágenes entregadas en el ZIP, como se indica en `wwwroot/images/nexusai/README.md`.
 
 ## Ejecutar
 
@@ -127,4 +129,4 @@ Interfaz estática: `python3 -m http.server 8080 --directory wwwroot`; abrir `ht
 
 Pruebas: `npm test`. Para capturas de la suite: `NEXUS_SCREENSHOT_DIR=/tmp/opencode/nexus-chat-verificacion npm test`.
 
-Aplicación completa, en un entorno preparado: `dotnet run --project ChatbotApi.csproj`, con su configuración SQL/JWT/IA existente. El arranque original ejecuta migraciones/seeder: usar base de desarrollo respaldada. No se ejecutó ni modificó ese proceso aquí.
+Aplicación completa, en un entorno preparado: `dotnet run --project ChatbotApi.csproj`, con `ConnectionStrings__DefaultConnection` y `JwtSettings__SecretKey` definidos por variables de entorno o User Secrets. El arranque original ejecuta migraciones/seeder: usar base de desarrollo respaldada. Para el entorno reproducible, usar `compose.real.yml` como se describe en `Docs/EJECUCION_REAL_LOCAL.md`.

@@ -55,7 +55,7 @@ if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname)) thr
     assert.deepEqual(errors, []);
     console.log('PASS real browser: API mode, JWT login/logout, memory-only token, PostgreSQL FAQ create/update/delete, inactive filtering, no JS exceptions.');
     console.log('Screenshots:', captures);
-    console.log('PENDING real LLM generation: no chat/provider request was sent.');
+    console.log('SKIP real LLM generation: this suite sends no chat/provider requests.');
   } finally {
     if (createdId) await page.evaluate(async id => {
       if (currentUser?.token) await fetch(`/api/faqs/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${currentUser.token}` } });

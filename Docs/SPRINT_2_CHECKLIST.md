@@ -2,6 +2,8 @@
 
 Estado: **cumplido en el entorno local**. Fecha de verificación: **24/11/2026**.
 
+> **Actualización 01/12/2026:** después de este cierre se añadieron el envío de los últimos seis intercambios al LLM, rate limiting del chat (`429` + `Retry-After`), configuración de secretos por variables de entorno/User Secrets y una nueva validación Docker. El Sprint 2 sigue cumplido; los detalles actuales están en `Docs/API_ENDPOINTS.md` y `Docs/EJECUCION_REAL_LOCAL.md`.
+
 Cada requisito del Sprint 2 se relaciona abajo con su implementación y con una evidencia que se puede reproducir. No se incluyen funcionalidades simuladas: lo que no existe (por ejemplo, eliminar usuarios) se declara como ausencia.
 
 ## Resumen

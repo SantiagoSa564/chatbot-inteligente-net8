@@ -5,6 +5,7 @@ using ChatbotApi.Models.Entities;
 using ChatbotApi.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChatbotApi.Controllers
@@ -13,6 +14,9 @@ namespace ChatbotApi.Controllers
     [Route("api/chat")]
     public class ChatController : ControllerBase
     {
+        // Se envían al LLM los últimos seis intercambios de la misma sesión.
+        private const int MaxHistoryTurns = 6;
+
         private readonly IAiIntegrationService _aiService;
         private readonly ApplicationDbContext _context;
 
@@ -28,6 +32,7 @@ namespace ChatbotApi.Controllers
         /// </summary>
         [HttpPost("send")]
         [AllowAnonymous]
+        [EnableRateLimiting("chat")]
         public async Task<IActionResult> SendMessage([FromBody] ChatRequestDto requestDto)
         {
             if (!ModelState.IsValid)
@@ -46,11 +51,32 @@ namespace ChatbotApi.Controllers
                 usuarioId = parsedUserId;
             }
 
-            // 3. Llamar al servicio de IA para generar la respuesta basada en FAQs activas
-            string preguntaLimpia = requestDto.Mensaje.Trim();
-            string respuestaBot = await _aiService.GenerateResponseAsync(preguntaLimpia);
+            // 3. Recuperar los últimos turnos de la misma sesión para dar contexto al LLM
+            var previousTurns = await _context.Conversaciones
+                .AsNoTracking()
+                .Where(c => c.SessionId == sessionId)
+                .OrderByDescending(c => c.Timestamp)
+                .ThenByDescending(c => c.Id)
+                .Take(MaxHistoryTurns)
+                .Select(c => new { c.PreguntaUsuario, c.RespuestaBot })
+                .ToListAsync();
 
-            // 4. Registrar la interacción en la tabla Conversaciones
+            previousTurns.Reverse();
+
+            var history = new List<ChatTurn>(previousTurns.Count * 2);
+            foreach (var turn in previousTurns)
+            {
+                if (!string.IsNullOrWhiteSpace(turn.PreguntaUsuario))
+                    history.Add(new ChatTurn("user", turn.PreguntaUsuario));
+                if (!string.IsNullOrWhiteSpace(turn.RespuestaBot))
+                    history.Add(new ChatTurn("assistant", turn.RespuestaBot));
+            }
+
+            // 4. Llamar al servicio de IA para generar la respuesta basada en FAQs activas e historial
+            string preguntaLimpia = requestDto.Mensaje.Trim();
+            string respuestaBot = await _aiService.GenerateResponseAsync(preguntaLimpia, history);
+
+            // 5. Registrar la interacción en la tabla Conversaciones
             var nuevaConversacion = new Conversacion
             {
                 SessionId = sessionId,
@@ -63,7 +89,7 @@ namespace ChatbotApi.Controllers
             _context.Conversaciones.Add(nuevaConversacion);
             await _context.SaveChangesAsync();
 
-            // 5. Retornar el DTO al cliente
+            // 6. Retornar el DTO al cliente
             var responseDto = new ChatResponseDto
             {
                 ConversacionId = nuevaConversacion.Id,

@@ -27,7 +27,7 @@ services:
       ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=NexusAI_Real_Dev;Username=nexusai;Password=${NEXUS_DB_PASSWORD:?Configure the external env file}"
       JwtSettings__SecretKey: ${NEXUS_JWT_SECRET:?Configure the external env file}
       AiSettings__Provider: ${NEXUS_AI_PROVIDER:-Gemini}
-      AiSettings__ApiUrl: ${NEXUS_AI_URL:-https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent}
+      AiSettings__ApiUrl: ${NEXUS_AI_URL:-https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent}
       AiSettings__ApiKey: ${NEXUS_AI_KEY:-TU_API_KEY_DE_GEMINI_O_OPENAI}
     depends_on:
       db:

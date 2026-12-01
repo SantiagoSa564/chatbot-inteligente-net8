@@ -22,6 +22,8 @@ Archivo local fuera del repositorio:
 
 Permisos `0600`. Contiene una contraseña de base de datos y la firma JWT, ambas aleatorias; no copiarlo a Git, capturas ni chats.
 
+Desde el 01/12/2026, `appsettings.json` deja vacíos `ConnectionStrings:DefaultConnection`, `JwtSettings:SecretKey` y `AiSettings:ApiKey`. La API valida esos valores al arrancar y falla con un mensaje claro si no recibe la configuración por variables de entorno o User Secrets. El `compose.real.yml` inyecta los valores desde el archivo externo. No volver a guardar secretos reales en `appsettings.json`.
+
 Variables admitidas:
 
 ```text
@@ -29,7 +31,7 @@ NEXUS_DB_PASSWORD=contraseña local de PostgreSQL
 NEXUS_JWT_SECRET=secreto de firma local
 NEXUS_HTTP_PORT=5080
 NEXUS_AI_PROVIDER=Gemini
-NEXUS_AI_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
+NEXUS_AI_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent
 NEXUS_AI_KEY=clave del proveedor
 ```
 
@@ -46,6 +48,8 @@ docker compose --env-file "$HOME/.config/nexusai/real.env" -f compose.real.yml u
 Abrir **http://localhost:5080**. La interfaz y `/api` se sirven desde ASP.NET Core en el mismo origen. No iniciar el servidor estático de Python para las pruebas reales y no activar demo.
 
 La primera ejecución crea la base, aplica la migración `20261120160314_InitialCreate` y ejecuta el seeder. El seeder crea cuentas de desarrollo conocidas (`admin@chatbot.com` y `usuario@chatbot.com`); consultar `Data/DbInitializer.cs` para sus contraseñas. No usar estos datos ni exponer este entorno como producción.
+
+El endpoint `POST /api/chat/send` aplica un límite de **20 solicitudes por minuto por IP** (configurable en `RateLimiting:Chat`) y responde `429` con `Retry-After` al superarlo. Además, antes de llamar al LLM consulta los últimos **6 intercambios** de la misma sesión para mantener el contexto; no mezcla sesiones distintas.
 
 El HTTP de loopback es para desarrollo. El middleware HTTPS original se conserva: si no hay puerto HTTPS configurado puede registrar una advertencia y continuar en HTTP. No representa validación de TLS/producción.
 
@@ -64,7 +68,9 @@ Los tokens de las pruebas se mantienen en memoria; la SPA no los guarda en local
 
 ## Conectar IA
 
-**Decisión actual del usuario: solo API y base de datos por ahora.** No ejecutar la opción `--ai` ni enviar mensajes desde el chat hasta autorizar/configurar el proveedor. La integración de respaldo original permanece en el código, por lo que pulsar Enviar podría intentar llamar a Pollinations aunque no se haya configurado Gemini/OpenAI.
+**Actualización final 01/12/2026:** el usuario configuró una clave externa y autorizó verificar el chat. Se obtuvieron respuestas reales de Gemini y Pollinations, aunque Google también devolvió `429/503` y timeouts. Gemini dispone de 45 s totales para sus intentos; un `429` activa directamente el respaldo, limitado a 20 s. Las suites sin `--ai` no realizan llamadas externas; las notas posteriores sin proveedor corresponden a la validación anterior.
+
+El backend ya envía al proveedor los últimos **6 intercambios** de la misma sesión (máximo 12 mensajes) además de las FAQs activas. Esto se validó con un proveedor simulado local: la segunda petición incluyó la pregunta y la respuesta anteriores. La prueba no usó claves reales ni servicios externos.
 
 Falta que el usuario elija proveedor y configure su clave de forma local. Para OpenAI:
 
@@ -100,7 +106,7 @@ No usar `down -v` salvo que se quiera eliminar explícitamente toda la base de d
 
 ## Resultados de esta ejecución
 
-Entorno arrancado y accesible en **http://localhost:5080**, con la API publicada solo en loopback y PostgreSQL en la red interna de Compose.
+Entorno arrancado y accesible en **http://localhost:5080**, con la API publicada solo en loopback y PostgreSQL en la red interna de Compose. Verificación del **01/12/2026**.
 
 | Comprobación ejecutada | Resultado |
 |---|---|
@@ -111,12 +117,21 @@ Entorno arrancado y accesible en **http://localhost:5080**, con la API publicada
 | `npm run test:real` | **20 verificaciones aprobadas** |
 | `npm run test:real:browser` | **Flujo completo aprobado**, sin excepciones JavaScript |
 | `npm test` (navegador + unitarias, con API simulada) | **33/33 aprobadas** |
+| Rate limiting del chat | **429 + `Retry-After: 60`** tras 20 solicitudes |
+| Historial al LLM con proveedor simulado local | **Correcto**: la 2.ª petición incluyó pregunta y respuesta previas |
+| Arranque sin secretos en `appsettings.json` | **Correcto** con variables de entorno; falla con mensaje claro si faltan |
 | Paquete `database/supabase/` cargado en un PostgreSQL 17 limpio | **Correcto** |
 | API apuntando a esa base importada | 5 FAQs servidas, login Admin 200, sin duplicar el seeder |
 | `git diff --check` y sintaxis de scripts | Sin errores |
 | Proveedor IA real / envío válido de mensajes | **No ejecutado**, por decisión del usuario |
 
 Cobertura HTTP real: frontend y bibliotecas servidos por ASP.NET, FAQs públicas activas, login inválido 401, login Admin/User, registro 201 y duplicado 409, imposibilidad de escalar a Admin mediante registro, mutación anónima 401/User 403, CRUD Admin, exclusión de FAQs inactivas para visitante/User y validación 400 de mensajes mayores de 1500 caracteres sin invocar IA. Se comprobó también el historial vacío de una sesión nueva.
+
+Las comprobaciones nuevas del 01/12/2026 se hicieron sin claves reales ni envío a proveedores externos:
+
+- **Rate limiting:** 20 peticiones inválidas devolvieron `400`; la 21.ª devolvió `429` con `Retry-After: 60` y cuerpo JSON. El limitador se evalúa antes del controlador, por eso las peticiones inválidas también consumen cupo.
+- **Historial:** se levantó un proveedor OpenAI-compatible simulado en la red local de Docker y se enviaron dos mensajes con la misma `sessionId`. El segundo cuerpo capturado contenía `system`, la primera pregunta, la primera respuesta y la segunda pregunta, en ese orden. Los dos registros sintéticos se borraron de `Conversaciones` al terminar.
+- **Secretos:** `appsettings.json` quedó sin cadena de conexión, sin secreto JWT y sin API key; el arranque correcto dependió de las variables de entorno del archivo externo.
 
 Cobertura del navegador real: modo `api` (no demo), JWT en memoria y ausente de localStorage, login/logout, alta/edición/eliminación persistida de FAQ y exclusión de inactivas en ayuda pública. Solo se interceptaron fuentes opcionales, nunca `/api`. Capturas en `/tmp/opencode/nexus-real-browser/real-chat.png` y `real-admin-faq.png`.
 
@@ -126,9 +141,9 @@ Estado de la base tras las pruebas:
 - Migración aplicada: `20261120160314_InitialCreate`, versión de producto 8.0.10.
 - Usuarios: 2 del seeder más las cuentas `@example.test` creadas por las pruebas HTTP.
 - Preguntas: 5; respuestas: 5. Las FAQs temporales de las pruebas se eliminaron.
-- Conversaciones: 0. La validación no envió mensajes al proveedor.
+- Conversaciones: 1 registro histórico previo (`2026-11-20`, sesión `a26f582e…`), ajeno a esta validación. Las filas sintéticas de las pruebas de historial se borraron por `SessionId` al terminar; no se envió nada a Gemini/OpenAI/Pollinations.
 
-La persistencia se comprobó por lectura real de API y consulta directa con `psql`. El volumen está configurado; no se hizo una prueba de reinicio completo de la máquina. Tampoco se validó TLS/producción, carga, expiración temporal real de JWT ni disponibilidad de proveedores IA. Los resultados de la suite con API simulada no se presentan como pruebas del servidor.
+La persistencia se comprobó por lectura real de API y consulta directa con `psql`. El volumen está configurado; no se hizo una prueba de reinicio completo de la máquina. Tampoco se validó TLS/producción, carga, expiración temporal real de JWT ni disponibilidad de proveedores IA reales. El historial al LLM sí se validó con un proveedor OpenAI-compatible simulado; esa prueba no acredita el funcionamiento de un proveedor externo. Los resultados de la suite con API simulada no se presentan como pruebas del servidor.
 
 ## Cambios respecto a la etapa SQL Server
 

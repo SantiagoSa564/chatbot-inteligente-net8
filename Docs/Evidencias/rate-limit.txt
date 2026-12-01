@@ -1,0 +1,28 @@
+Solicitud 01 -> HTTP 400
+Solicitud 02 -> HTTP 400
+Solicitud 03 -> HTTP 400
+Solicitud 04 -> HTTP 400
+Solicitud 05 -> HTTP 400
+Solicitud 06 -> HTTP 400
+Solicitud 07 -> HTTP 400
+Solicitud 08 -> HTTP 400
+Solicitud 09 -> HTTP 400
+Solicitud 10 -> HTTP 400
+Solicitud 11 -> HTTP 400
+Solicitud 12 -> HTTP 400
+Solicitud 13 -> HTTP 400
+Solicitud 14 -> HTTP 400
+Solicitud 15 -> HTTP 400
+Solicitud 16 -> HTTP 400
+Solicitud 17 -> HTTP 400
+Solicitud 18 -> HTTP 400
+Solicitud 19 -> HTTP 400
+Solicitud 20 -> HTTP 400
+Solicitud 21 -> HTTP 429
+Solicitud 22 -> HTTP 429
+--- Respuesta al superar el límite ---
+HTTP 429
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/json; charset=utf-8
+Retry-After: 60
+{"mensaje":"Demasiadas solicitudes al chat. Espere unos segundos antes de volver a intentarlo."}

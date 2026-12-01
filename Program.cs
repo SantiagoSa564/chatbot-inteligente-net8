@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using ChatbotApi.Data;
 using ChatbotApi.Services.Implementations;
 using ChatbotApi.Services.Interfaces;
@@ -9,24 +10,42 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Configurar DbContext con PostgreSQL
+// 1. Configurar DbContext con PostgreSQL.
+// La cadena de conexión se toma de appsettings.Development.json, User Secrets
+// o de la variable de entorno ConnectionStrings__DefaultConnection.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Configure ConnectionStrings:DefaultConnection mediante " +
+        "ConnectionStrings__DefaultConnection o User Secrets. " +
+        "No se incluyen credenciales reales en appsettings.json.");
+}
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
 
 // 2. Registrar Servicios de Dominio e Integración (Inyección de Dependencias)
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IFaqService, FaqService>();
 
-// Registrar HttpClient tipado para AiIntegrationService con timeout de 30 segundos
+// Registrar HttpClient tipado para AiIntegrationService con timeout de 45 segundos.
+// El respaldo tiene su propio límite de 20 s para no superar el timeout del cliente web.
 builder.Services.AddHttpClient<IAiIntegrationService, AiIntegrationService>(client =>
 {
-    client.Timeout = TimeSpan.FromSeconds(30);
-});
+    client.Timeout = TimeSpan.FromSeconds(45);
+}).RedactLoggedHeaders(new[] { "x-goog-api-key", "Authorization" });
 
-// 3. Configurar Autenticación JWT
+// 3. Configurar Autenticación JWT.
+// El secreto debe venir de JwtSettings__SecretKey o User Secrets, nunca del repositorio.
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = jwtSettings["SecretKey"]
-    ?? throw new InvalidOperationException("No se encontró JwtSettings:SecretKey en appsettings.json");
+var secretKey = jwtSettings["SecretKey"];
+if (string.IsNullOrWhiteSpace(secretKey) || secretKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Configure JwtSettings:SecretKey con al menos 32 caracteres mediante " +
+        "JwtSettings__SecretKey o User Secrets.");
+}
 
 builder.Services.AddAuthentication(options =>
 {
@@ -49,6 +68,36 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
+
+// 3.1. Limitar las solicitudes al chat por IP para evitar abuso o bucles.
+var chatPermitLimit = builder.Configuration.GetValue("RateLimiting:Chat:PermitLimit", 20);
+var chatWindowSeconds = builder.Configuration.GetValue("RateLimiting:Chat:WindowSeconds", 60);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("chat", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = chatPermitLimit,
+                Window = TimeSpan.FromSeconds(chatWindowSeconds),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.Headers.RetryAfter = chatWindowSeconds.ToString();
+        context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            mensaje = "Demasiadas solicitudes al chat. Espere unos segundos antes de volver a intentarlo."
+        }, cancellationToken);
+    };
+});
 
 // 4. Configurar Controladores y CORS
 builder.Services.AddControllers();
@@ -129,6 +178,7 @@ app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 

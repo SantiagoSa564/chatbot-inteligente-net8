@@ -127,7 +127,9 @@ Verificar Chat/Ayuda, selector claro/oscuro, Conversaciones y login. Las cuentas
 
 ### Aplicación completa
 
-En un equipo con .NET SDK 8 y SQL Server disponibles, configurar los valores originales mediante configuración local/variables de entorno: conexión SQL Server, firma JWT y proveedor de IA. No publicar secretos en Git.
+> **Actualización 01/12/2026:** la implementación vigente usa **PostgreSQL 17** (no SQL Server), exige `ConnectionStrings__DefaultConnection` y `JwtSettings__SecretKey` por variables de entorno o User Secrets, y aplica rate limiting al chat. Para el entorno reproducible usar `compose.real.yml` según `Docs/EJECUCION_REAL_LOCAL.md`. Las instrucciones siguientes son históricas.
+
+En un equipo con .NET SDK 8 y PostgreSQL disponibles, configurar los valores mediante variables de entorno o User Secrets: cadena de conexión, firma JWT y proveedor de IA. No publicar secretos en Git.
 
 ```sh
 dotnet restore ChatbotApi.csproj

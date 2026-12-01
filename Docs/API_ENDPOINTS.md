@@ -48,8 +48,12 @@ Respuestas de autorización:
 | 5 | `POST` | `/api/faqs` | **Admin** | `201` | `400`, `401`, `403` |
 | 6 | `PUT` | `/api/faqs/{id}` | **Admin** | `200` | `400`, `401`, `403`, `404` |
 | 7 | `DELETE` | `/api/faqs/{id}` | **Admin** | `204` | `401`, `403`, `404` |
-| 8 | `POST` | `/api/chat/send` | Público (JWT opcional) | `200` | `400` |
+| 8 | `POST` | `/api/chat/send` | Público (JWT opcional) | `200` | `400`, `429` |
 | 9 | `GET` | `/api/chat/history/{sessionId}` | Público | `200` | — |
+
+> **Rate limiting:** el chat permite 20 solicitudes por minuto por IP en la configuración por defecto. Al superar el límite responde `429` con `Retry-After` (segundos). Se ajusta con `RateLimiting__Chat__PermitLimit` y `RateLimiting__Chat__WindowSeconds`.
+>
+> **Configuración sensible:** la cadena de conexión, el secreto JWT y la clave de IA se reciben por variables de entorno o User Secrets; `appsettings.json` no contiene credenciales reales.
 
 ---
 
@@ -227,7 +231,7 @@ Elimina la pregunta y, por la clave foránea `ON DELETE CASCADE`, sus respuestas
 
 ## 8. `POST /api/chat/send`
 
-Envía un mensaje al asistente, recupera las FAQs activas como contexto, pide la respuesta al proveedor de IA y registra el intercambio en `Conversaciones`.
+Envía un mensaje al asistente, recupera las FAQs activas y los últimos seis intercambios de la misma sesión como contexto, pide la respuesta al proveedor de IA y registra el intercambio en `Conversaciones`.
 
 Si se envía un JWT válido, la conversación queda asociada a ese `UsuarioId`; si no, se guarda como anónima.
 
@@ -262,8 +266,19 @@ Si se envía un JWT válido, la conversación queda asociada a ese `UsuarioId`; 
 |---|---|
 | `200` | Intercambio procesado y guardado |
 | `400` | Mensaje vacío o de más de 1500 caracteres (no se llama al proveedor) |
+| `429` | Se superó el límite del chat; incluye `Retry-After` |
 
-> **Nota:** este endpoint depende del proveedor de IA. Un `200` confirma que el mensaje se guardó, no que el proveedor externo respondió correctamente: el backend puede devolver texto de respaldo. La integración real con Gemini/OpenAI sigue **pendiente de configurar**.
+**Contexto conversacional**
+
+Antes de llamar al LLM, el backend consulta hasta **6 intercambios** de la misma `sessionId` (máximo 12 mensajes), los ordena cronológicamente y los envía como turnos `user` / `assistant`. No mezcla sesiones ni usuarios distintos. El mensaje actual se agrega al final y no se duplica si ya era el último turno del historial.
+
+**Rate limiting**
+
+`POST /api/chat/send` permite **20 solicitudes por minuto por IP** en la configuración por defecto. Se puede ajustar con `RateLimiting:Chat:PermitLimit` y `RateLimiting:Chat:WindowSeconds`. Al superar el límite responde `429` con `Retry-After` en segundos. Las peticiones inválidas también consumen cupo porque el limitador se evalúa antes del controlador.
+
+> **Nota:** este endpoint depende del proveedor de IA. Un `200` confirma que el mensaje se guardó, no que el proveedor externo respondió correctamente: el backend puede devolver texto de respaldo. Gemini está configurado localmente mediante una variable de entorno (la clave no se versiona). Se permiten hasta cinco intentos ante `500/502/503/504`, dentro de un presupuesto total de 45 s; un `429` del proveedor activa directamente Pollinations, sin reintentos inmediatos. El respaldo dispone de 20 s y el chat web espera hasta 70 s. Si ambos fallan, se devuelve un mensaje controlado. No debe enviarse información sensible.
+
+La autenticación REST con Gemini usa `x-goog-api-key`, no parámetros de URL, y los encabezados de autenticación se redactan en logs. Un `429` de Google puede corresponder a cuota diaria del proyecto: no debe confundirse con el `429` del rate limiter local.
 
 ---
 

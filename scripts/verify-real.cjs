@@ -70,7 +70,7 @@ async function ready() {
       assert.equal(answer.sessionId, sessionId); assert.equal(answer.usuarioId, user.usuarioId); assert.ok(answer.respuestaBot?.trim());
       const history = await request('GET', `/api/chat/history/${sessionId}`); assert.ok(history.some(row => row.conversacionId === answer.conversacionId));
       console.log('INFO Chat response and PostgreSQL history checked. Provider success must also be confirmed; HTTP 200 alone can contain a backend fallback/error message.');
-    } else console.log('PENDING Real AI generation: provider/key/consent not yet supplied. No provider request sent.');
+    } else console.log('SKIP Real AI generation: --ai not requested. No provider request sent.');
   } finally {
     if (id) { await request('DELETE', `/api/faqs/${id}`, undefined, admin.token, 204); await request('GET', `/api/faqs/${id}`, undefined, admin.token, 404); }
   }

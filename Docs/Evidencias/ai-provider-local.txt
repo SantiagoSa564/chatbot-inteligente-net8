@@ -1,0 +1,10 @@
+PASS Gemini success
+PASS API key is sent only in header, never in URI
+PASS Legacy query keys are stripped; other query parameters survive
+PASS 503 retries then succeeds
+PASS 429 stops immediately without retry
+PASS 503 is bounded to five attempts
+PASS Gemini total budget cancels a stalled request
+PASS Fallback success
+PASS Fallback failure returns controlled error, not greeting
+RESULT 9/9 local provider checks passed; no network/provider calls.
