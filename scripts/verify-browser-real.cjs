@@ -22,6 +22,7 @@ if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname)) thr
     assert.equal(await page.evaluate(() => mode), 'api');
     assert.match(await page.locator('#connection-status').textContent(), /API disponible/);
     await page.screenshot({ path: path.join(captures, 'real-chat.png'), animations: 'disabled' });
+    if (!await page.locator('#chat-sidebar').isVisible()) await page.locator('#sidebar-toggle').click();
     await page.locator('#profile-action-btn').click();
     await page.locator('#auth-email').fill(process.env.NEXUS_TEST_ADMIN_EMAIL || 'admin@chatbot.com');
     await page.locator('#auth-password').fill(process.env.NEXUS_TEST_ADMIN_PASSWORD || 'Admin123!');

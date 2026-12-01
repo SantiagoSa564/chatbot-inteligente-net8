@@ -44,7 +44,7 @@ async function pageFor(t, api = false) {
   return page;
 }
 async function demo(page) {
-  await openSidebar(page);
+  await closeMobileDrawer(page);
   await page.locator('#enter-demo').click();
   await page.locator('#confirm-accept').click();
   await page.waitForFunction(() => mode === 'demo');
@@ -59,20 +59,34 @@ async function login(page, role = 'Admin', real = false) {
   }
   await page.locator('#auth-form button[type="submit"]').click();
   await page.locator('#auth-modal').waitFor({ state: 'hidden' });
+  await closeMobileDrawer(page);
 }
 async function adminView(page, view = 'faqs') {
-  if (!await page.locator('#admin-navigation').isVisible()) { await openSidebar(page); await page.locator('#admin-entry').click(); }
+  await closeMobileDrawer(page);
+  if (!await page.locator('#admin-navigation').isVisible()) await page.locator('#admin-entry').click();
   await page.locator(`#tab-${view}`).click();
 }
 async function openSidebar(page) {
+  // Viewport resizing can finish before the matchMedia change handler.
+  // Wait for the rail/drawer state to agree with the current breakpoint.
+  await page.waitForFunction(() => {
+    const mobile = matchMedia('(max-width: 720px)').matches;
+    const layout = document.getElementById('app-layout');
+    return layout.classList.contains('drawer') === (mobile && sidebarOpen)
+      && layout.classList.contains('collapsed') === (!mobile && !sidebarOpen);
+  });
   if (!await page.locator('#chat-sidebar').isVisible()) await page.locator('#sidebar-toggle').click();
+  await page.locator('#chat-sidebar').waitFor({ state: 'visible' });
+}
+async function closeMobileDrawer(page) {
+  if (page.viewportSize().width <= 720 && await page.locator('#chat-sidebar').isVisible()) await page.keyboard.press('Escape');
 }
 async function publicView(page, view) {
   if (await page.evaluate(() => currentView) === view) {
     if (page.viewportSize().width <= 720 && await page.locator('#chat-sidebar').isVisible()) await page.keyboard.press('Escape');
     return;
   }
-  await openSidebar(page); await page.locator(`#tab-${view}`).click();
+  await closeMobileDrawer(page); await page.locator(`#tab-${view}`).click();
 }
 async function fillFaq(page) {
   await page.locator('#edit-faq-categoria').fill('Atención \' " <script>');
@@ -267,7 +281,7 @@ test('welcome uses real active FAQs and sends the unchanged API chat contract', 
   assert.equal(await page.locator('#chat-welcome').isVisible(), true);
   assert.equal(await page.locator('#chat-scroll-box').evaluate(node => node.scrollTop), 0);
   assert.equal(await page.locator('#chat-input').getAttribute('maxlength'), '1500');
-  assert.equal(await page.locator('.welcome-art').evaluate(img => img.complete && img.naturalWidth === 760), true);
+  assert.equal(await page.locator('.welcome-art').evaluate(img => img.complete && img.naturalWidth > 0 && img.getAttribute('src') === 'images/nexusai/mark.svg'), true);
   assert.equal(await page.locator('.brand-mark').evaluate(img => img.complete && img.naturalWidth > 0), true);
 });
 
@@ -276,8 +290,10 @@ test('theme follows the system until chosen, persists only appearance and preser
   await page.emulateMedia({ colorScheme: 'dark' }); await page.reload(); await page.waitForFunction(() => !checking);
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   assert.equal(await page.locator('#theme-toggle').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'), 'Cambiar a modo claro');
   await page.locator('#theme-toggle').click();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nexus_ui_theme'))), 'light');
+  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'), 'Cambiar a modo oscuro');
   await login(page, 'Admin', true);
   const before = await page.evaluate(() => currentUser.token);
   await page.locator('#theme-toggle').click();
@@ -291,16 +307,19 @@ test('theme follows the system until chosen, persists only appearance and preser
   assert.equal(await page.evaluate(() => localStorage.getItem('nexus_ui_theme')), 'invalid-json');
 });
 
-test('v0 permanent sidebar, collapse, integrated composer and separate admin workspace', async t => {
+test('Linear workspace rail, on-demand history, adaptive composer and administrative tabs', async t => {
   const page = await pageFor(t); await demo(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   const widget = await page.locator('.chat-layout').boundingBox();
   assert.equal(widget.x, 0);
   assert.equal(widget.width, 1280);
   assert.equal(await page.locator('.chat-layout').evaluate(node => getComputedStyle(node).borderRadius), '0px');
+  assert.equal(await page.locator('#chat-sidebar').isVisible(), false);
+  assert.equal((await page.locator('#workspace-rail').boundingBox()).width, 80);
+  await openSidebar(page);
   assert.equal(await page.locator('#chat-sidebar').isVisible(), true);
-  assert.equal((await page.locator('#chat-sidebar').boundingBox()).width, 265);
-  assert.equal((await page.locator('.topbar').boundingBox()).height, 70);
+  assert.equal((await page.locator('#chat-sidebar').boundingBox()).width, 248);
+  assert.equal((await page.locator('.topbar').boundingBox()).height, 72);
   assert.equal(await page.locator('.top-nav, .view-nav, .chat-heading, .composer-bottom').count(), 0);
   assert.equal(await page.locator('#chat-form #send-button').count(), 1);
   assert.equal(await page.locator('#chat-form #knowledge-button').count(), 1);
@@ -316,8 +335,8 @@ test('v0 permanent sidebar, collapse, integrated composer and separate admin wor
   await login(page); await adminView(page);
   const rail = await page.locator('#admin-navigation').boundingBox();
   const content = await page.locator('#view-faqs').boundingBox();
-  assert.ok(rail.x + rail.width <= content.x + 1, 'desktop rail is beside the workspace');
-  assert.ok(rail.height > 400);
+  assert.ok(rail.y + rail.height <= content.y + 1, 'administrative tabs sit above the workspace');
+  assert.ok(rail.width > 600, 'administrative tabs use the workspace width rather than a second sidebar');
   await page.locator('#admin-return').click();
   assert.equal(await page.locator('#admin-shell').isVisible(), false);
   assert.equal(await page.evaluate(() => isAdmin()), true);
@@ -337,6 +356,35 @@ test('v0 permanent sidebar, collapse, integrated composer and separate admin wor
     main: document.querySelector('main').getBoundingClientRect().toJSON(), shell: document.getElementById('admin-shell').getBoundingClientRect().toJSON(), scrollY
   }));
   assert.ok(mobileMetrics.root <= mobileMetrics.viewport + 1, JSON.stringify(mobileMetrics));
+});
+
+test('welcome hub moves the same composer without losing drafts or mobile navigation access', async t => {
+  const page = await pageFor(t, true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForFunction(() => document.getElementById('composer-area').parentElement.id === 'welcome-composer-slot');
+  assert.equal(await page.locator('#chat-sidebar').isVisible(), false);
+  await page.locator('#chat-input').fill('Borrador conservado al cambiar de tamaño');
+  await page.locator('#chat-input').focus();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.waitForFunction(() => document.getElementById('composer-area').parentElement.id === 'chat-panel');
+  assert.equal(await page.locator('#chat-input').inputValue(), 'Borrador conservado al cambiar de tamaño');
+  const rail = await page.locator('#workspace-rail').boundingBox();
+  const editor = await page.locator('#chat-form').boundingBox();
+  assert.ok(editor.y + editor.height <= rail.y, 'editor stays above bottom navigation');
+  await openSidebar(page);
+  assert.equal(await page.locator('#workspace-rail').evaluate(node => node.inert), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#workspace-rail').evaluate(node => node.inert), false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForFunction(() => document.getElementById('composer-area').parentElement.id === 'welcome-composer-slot');
+  await page.route('**/api/chat/send', route => {
+    const data = route.request().postDataJSON();
+    return route.fulfill({ json: { conversacionId: 81, sessionId: data.sessionId, preguntaUsuario: data.mensaje, respuestaBot: 'Respuesta simulada local.', timestamp: new Date().toISOString() } });
+  });
+  await page.locator('#send-button').click(); await page.waitForFunction(() => !chatBusy);
+  assert.equal(await page.locator('#chat-welcome').isVisible(), false);
+  assert.equal(await page.locator('#composer-area').evaluate(node => node.parentElement.id), 'chat-panel');
+  assert.equal(await page.locator('#chat-form').count(), 1, 'no duplicate form or request handlers');
 });
 
 test('external demo provider requires consent and never switches provider on failure', async t => {
@@ -667,6 +715,7 @@ test('v0 visual surfaces are accessible in dark mode and retain responsive dialo
 
 test('v0 sidebar groups and searches local conversations without changing their storage', async t => {
   const page = await pageFor(t, true);
+  await openSidebar(page);
   await page.evaluate(() => {
     const stamp = days => { const date = new Date(); date.setDate(date.getDate() - days); return date.toISOString(); };
     sessionsState = Array.from({ length: 35 }, (_, i) => ({ sessionId: newGuid(), title: i === 0 ? 'Atención contraseña' : `Consulta ${i}`, messages: [{ role: 'bot', content: 'Respuesta', timestamp: stamp(i < 10 ? 0 : i < 20 ? 1 : 5) }] }));

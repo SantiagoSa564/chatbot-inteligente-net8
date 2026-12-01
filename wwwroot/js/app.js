@@ -38,6 +38,7 @@ const retryAfterUntil = new Map();
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $('theme-toggle').setAttribute('aria-pressed', String(theme === 'dark'));
+  $('theme-toggle').setAttribute('aria-label', theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
   $('theme-select').value = theme;
 }
 function initializeTheme() {
@@ -194,7 +195,10 @@ function setSidebarOpen(open, focus = true) {
   $('app-layout').classList.toggle('drawer', mobile && sidebarOpen);
   $('app-layout').classList.toggle('collapsed', !mobile && !sidebarOpen);
   $('sidebar-toggle').setAttribute('aria-expanded', String(sidebarOpen));
+  $('sidebar-toggle').setAttribute('aria-label', sidebarOpen ? 'Cerrar historial de conversaciones' : 'Abrir historial de conversaciones');
   $('app-stage').inert = mobile && sidebarOpen;
+  $('workspace-rail').inert = mobile && sidebarOpen;
+  positionComposer();
   if (focus) {
     if (sidebarOpen) $('sidebar-close').focus();
     else if (wasOpen) $('sidebar-toggle').focus();
@@ -213,6 +217,7 @@ function switchView(view, focus = true) {
   $('admin-navigation').hidden = !adminArea;
   document.body.dataset.workspace = adminArea ? 'admin' : 'user';
   document.body.dataset.view = view;
+  $('chat-title').textContent = { chat: 'Asistente NexusAI', help: 'Preguntas frecuentes', faqs: 'Preguntas y respuestas', sql: 'Registros locales' }[view];
   $('admin-entry').classList.toggle('active', adminArea);
   for (const name of ['chat', 'help', 'faqs', 'sql']) {
     $(`view-${name}`).hidden = name !== view;
@@ -272,7 +277,7 @@ function updateUserBar() {
   $('profile-action-btn').setAttribute('aria-label', currentUser ? 'Cerrar sesión' : 'Iniciar sesión');
   $('profile-action-btn').title = currentUser ? 'Cerrar sesión' : 'Iniciar sesión';
   for (const avatar of document.querySelectorAll('.user-avatar')) avatar.textContent = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  $('welcome-title').textContent = `¡Hola, ${name.split(' ')[0]}!`;
+  $('welcome-title').replaceChildren(element('span', 'greeting-lead', '¡Hola, '), element('span', 'greeting-name', `${name.split(' ')[0]}!`));
 }
 function renderAll() {
   if (!isAdmin()) {
@@ -425,7 +430,7 @@ function renderQuickTopics() {
   const found = active.slice(0, 4);
   $('faq-count-label').textContent = `${active.length} disponibles`;
   if (!found.length) empty(container, faqLoadError ? 'La ayuda no está disponible en este momento.' : mode === 'unselected' ? 'Conecte el servicio o pruebe la demo.' : 'Pronto encontrará preguntas frecuentes aquí.');
-  for (const faq of found) {
+  for (const [index, faq] of found.entries()) {
     const node = button('', 'topic-button', () => {
       if (chatBusy || operationBusy || checking) return;
       closeDialog('knowledge-modal'); switchView('chat', false);
@@ -438,7 +443,8 @@ function renderQuickTopics() {
       if (chatBusy || operationBusy || checking || mode === 'unselected') return;
       $('chat-input').value = faq.textoPregunta; $('chat-form').requestSubmit();
     });
-    const tag = element('span', 'tagicon'); tag.append(chatIcon('book'));
+    const tag = element('span', 'tagicon', String(index + 1).padStart(2, '0'));
+    tag.setAttribute('aria-hidden', 'true');
     const arrow = element('span', 'suggestion-arrow'); arrow.append(chatIcon('arrow'));
     const words = element('span', 'words'); words.append(element('strong', '', faq.textoPregunta), element('small', '', faq.categoria));
     suggestion.append(tag, arrow, words);
@@ -447,6 +453,17 @@ function renderQuickTopics() {
   }
   if (!found.length) empty(welcomeTopics, faqLoadError ? 'Conecte el servicio para ver las preguntas disponibles.' : 'Las preguntas disponibles aparecerán aquí.');
 }
+function positionComposer() {
+  const area = $('composer-area');
+  const inWelcome = !$('chat-welcome').hidden && !sidebarOpen
+    && window.matchMedia('(min-width: 1100px) and (min-height: 740px)').matches;
+  const target = inWelcome ? $('welcome-composer-slot') : $('chat-panel');
+  $('chat-panel').classList.toggle('hub-composer', inWelcome);
+  if (area.parentElement === target) return;
+  const focused = area.contains(document.activeElement) ? document.activeElement : null;
+  target.append(area);
+  if (focused && !focused.disabled) focused.focus({ preventScroll: true });
+}
 function renderChatMessages(forceScroll = false) {
   const box = $('chat-scroll-box');
   const nearBottom = box.scrollHeight - box.clientHeight - box.scrollTop < 70;
@@ -454,10 +471,11 @@ function renderChatMessages(forceScroll = false) {
   const container = $('chat-messages-container'); container.replaceChildren();
   const session = getCurrentSession();
   $('chat-welcome').hidden = Boolean(session?.messages.some(message => message.role === 'user'));
+  positionComposer();
   if (!session) { empty(container, 'Su conversación aparecerá aquí cuando el servicio esté listo o pruebe la demo.'); return; }
   for (const message of session.messages) {
     const row = element('article', `msg-row ${message.role === 'user' ? 'user' : 'bot'}`);
-    // v0 shows the welcome panel instead of a duplicate initial greeting.
+    // The welcome panel replaces the duplicate initial greeting.
     row.hidden = !$('chat-welcome').hidden && message.role === 'bot';
     const meta = element('div', 'message-meta');
     const date = new Date(message.timestamp);
@@ -839,7 +857,7 @@ function confirmAction(title, description, accept) {
 
 document.addEventListener('DOMContentLoaded', () => {
   initializeTheme();
-  setSidebarOpen(!window.matchMedia('(max-width: 720px)').matches, false);
+  setSidebarOpen(false, false);
   // Remove only legacy credentials/configuration, never old conversation or FAQ data.
   try {
     if (localStorage.getItem('chatbot_v2_aiconfig') || localStorage.getItem('chatbot_v2_user')) {
@@ -851,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelector('.brand').addEventListener('click', () => switchView('chat'));
   window.addEventListener('hashchange', () => switchView(location.hash.slice(1)));
   $('settings-button').addEventListener('click', openSettingsModal);
-  $('sidebar-toggle').addEventListener('click', () => setSidebarOpen(true));
+  $('sidebar-toggle').addEventListener('click', () => setSidebarOpen(!sidebarOpen));
   $('sidebar-close').addEventListener('click', () => setSidebarOpen(false));
   $('sidebar-backdrop').addEventListener('click', () => setSidebarOpen(false));
   $('conversation-search').addEventListener('input', renderSessionsList);
@@ -862,7 +880,8 @@ document.addEventListener('DOMContentLoaded', () => {
     else { $('theme-select').value = document.documentElement.dataset.theme; openDialog('preferences-modal'); }
   });
   $('theme-select').addEventListener('change', () => { applyTheme($('theme-select').value); store('nexus_ui_theme', $('theme-select').value); });
-  window.matchMedia('(max-width: 720px)').addEventListener('change', event => setSidebarOpen(!event.matches, false));
+  window.matchMedia('(max-width: 720px)').addEventListener('change', () => setSidebarOpen(false, false));
+  window.matchMedia('(min-width: 1100px) and (min-height: 740px)').addEventListener('change', positionComposer);
   document.addEventListener('keydown', event => {
     const mobile = window.matchMedia('(max-width: 720px)').matches;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {

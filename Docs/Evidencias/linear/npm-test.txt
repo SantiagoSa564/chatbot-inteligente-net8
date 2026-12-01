@@ -1,0 +1,43 @@
+npm notice run test
+npm notice run node --test tests/*.test.cjs
+✔ offline requires explicit demo; consent and secrets are memory-only (3336.494178ms)
+✔ demo CRUD, safe rendering, role gating, modal Escape and focus (3321.099459ms)
+✔ visitor and User only see chat and public help, even with direct admin routes (5506.47798ms)
+✔ inactive FAQs and personal conversations remain separated across roles and logout (4267.98176ms)
+✔ API refresh sends the real token and public help never renders inactive records (1251.245562ms)
+✔ expired API access closes administrative forms and removes privileged data (1437.842219ms)
+✔ FAQ save refresh keeps the JWT and inactive administrative records (1520.279751ms)
+✔ welcome uses real active FAQs and sends the unchanged API chat contract (782.088743ms)
+✔ theme follows the system until chosen, persists only appearance and preserves corrupt preferences (2104.166354ms)
+✔ Linear workspace sidebar, collapse, integrated composer and administrative tabs (2688.976492ms)
+✔ external demo provider requires consent and never switches provider on failure (2249.442484ms)
+✔ API mutations never fall back on validation, permission, rate limit or server errors (2984.285139ms)
+✔ confirmed save plus failed refresh cannot be submitted twice (1364.966413ms)
+✔ chat keeps originating session, prevents duplicates and preserves failed input (960.705212ms)
+✔ 401 clears real identity without demo login, 429 respects Retry-After (1140.648881ms)
+✔ CSV escaping, formula defense, confirmed local cleanup (2327.715651ms)
+✔ malformed local storage is preserved, no unsafe automatic overwrite (1183.764698ms)
+✔ Markdown renders safe structure, prevents HTML execution, external images and unsafe links (1155.650261ms)
+✔ missing sanitizer degrades to plain text, never unsanitized Markdown (677.593084ms)
+✔ public help and admin searches find typos after CRUD changes (2671.61128ms)
+✔ file opening loads local libraries and works without a CDN (892.152197ms)
+✔ chat fits the viewport: no document scrolling and composer stays visible (1367.927552ms)
+✔ responsive layouts, semantic accessibility, reduced motion and modal focus (34045.858583ms)
+✔ v0 visual surfaces are accessible in dark mode and retain responsive dialogs in both themes (25466.98372ms)
+✔ v0 sidebar groups and searches local conversations without changing their storage (782.207529ms)
+✔ v0 knowledge action sends the original API contract; unsupported feedback never simulates success (841.830292ms)
+✔ CSV quotes all cells, preserves content and neutralizes formulas (30.635421ms)
+✔ untrusted JSON shape validation rejects nulls and malformed records (6.36165ms)
+✔ cache namespaces isolate API identities and demo (10.973751ms)
+✔ admin routes are denied to visitors and User, including demo mode (8.910916ms)
+✔ Retry-After blocks another network call, no automatic fallback or retry (104.139801ms)
+✔ permission errors remain permission errors with no local success (5.325281ms)
+✔ Fuse matches misspellings and accents without selecting inactive FAQs (42.626237ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 107780.900244

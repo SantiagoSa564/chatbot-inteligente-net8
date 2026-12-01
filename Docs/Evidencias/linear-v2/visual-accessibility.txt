@@ -1,0 +1,10 @@
+01-chat-dark accessibility: []
+02-chat-light accessibility: []
+03-login-dark accessibility: []
+04-help-dark accessibility: []
+05-admin-dark accessibility: []
+06-records-dark accessibility: []
+07-mobile-dark accessibility: []
+08-mobile-menu accessibility: []
+09-mobile-light accessibility: []
+PASS visual review with real local FAQs/login; no chat or provider requests.
