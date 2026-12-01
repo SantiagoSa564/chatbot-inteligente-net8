@@ -1,0 +1,1 @@
+PASS captura del diseño final: login inválido HTTP 401, error visible y contraseña retirada de la imagen.
