@@ -2,7 +2,7 @@
    The legacy filename is retained for existing bookmarks and integration checks.
    Brand colors, public copy, API hooks and theme preferences stay NexusAI-owned. */
 :root {
-  --bg: var(--color-canvas); --panel: var(--color-paper); --ink: var(--color-ink);
+  --bg: var(--color-chat, var(--color-canvas)); --panel: var(--color-paper); --ink: var(--color-ink);
   --muted: var(--color-muted-ink); --line: var(--color-hairline);
   --soft: var(--color-surface-alt); --accent: var(--color-accent); --tint: var(--color-accent-soft);
 }
@@ -113,8 +113,8 @@
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
 .chip svg { width: 14px; height: 14px; }
 .chip:hover { color: var(--ink); background: var(--soft); border-color: var(--color-control-border); }
-.layout #send-button { display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; margin-left: auto; padding: 0; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: var(--color-on-accent); cursor: pointer; }
-.layout #send-button:hover:not(:disabled) { background: var(--color-accent-hover); }
+.layout #send-button { display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; margin-left: auto; padding: 0; border: 1px solid transparent; border-radius: 8px; background: var(--color-action); color: var(--color-on-action); cursor: pointer; }
+.layout #send-button:hover:not(:disabled) { background: var(--color-action-hover); }
 .composer-hint { margin-top: 8px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .disclaimer.composer-privacy { margin: 12px auto 0; color: var(--muted); font-size: 10px; line-height: 1.5; text-align: center; text-wrap: balance; }
 .layout .typing-status { width: min(880px, 100%); margin: 0 auto; padding: 8px 40px 0; color: var(--muted); font-size: 12px; }
