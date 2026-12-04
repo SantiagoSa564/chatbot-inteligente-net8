@@ -15,7 +15,8 @@
     "playwright": "1.65.1"
   },
   "dependencies": {
-    "dompurify": "3.4.18",
+    "@highlightjs/cdn-assets": "11.11.1",
+    "dompurify": "3.5.1",
     "fuse.js": "7.1.0",
     "marked": "18.2.1"
   }

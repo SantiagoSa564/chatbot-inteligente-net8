@@ -21,6 +21,11 @@ namespace ChatbotApi.Models.Entities
 
         public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 
+        public bool? ValoracionPositiva { get; set; }
+        public string[] Fuentes { get; set; } = [];
+        public Guid? DocumentoId { get; set; }
+        public bool ConsultaDocumentos { get; set; }
+
         // Propiedad de navegación opcional
         [ForeignKey(nameof(UsuarioId))]
         public Usuario? Usuario { get; set; }

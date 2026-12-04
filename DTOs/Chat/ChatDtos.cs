@@ -12,6 +12,12 @@ namespace ChatbotApi.DTOs.Chat
         [Required(ErrorMessage = "El mensaje no puede estar vacío.")]
         [MaxLength(1500, ErrorMessage = "El mensaje no puede exceder los 1500 caracteres.")]
         public string Mensaje { get; set; } = string.Empty;
+
+        public bool ConsultarDocumentos { get; set; }
+        public Guid? DocumentoId { get; set; }
+        public bool SintetizarDocumentos { get; set; }
+        [RegularExpression("^(es|en|pt)$")]
+        public string Idioma { get; set; } = "es";
     }
 
     public class ChatResponseDto
@@ -22,5 +28,9 @@ namespace ChatbotApi.DTOs.Chat
         public string PreguntaUsuario { get; set; } = string.Empty;
         public string RespuestaBot { get; set; } = string.Empty;
         public DateTime Timestamp { get; set; }
+        public bool? ValoracionPositiva { get; set; }
+        public string[] Fuentes { get; set; } = [];
+        public Guid? DocumentoId { get; set; }
+        public bool ConsultaDocumentos { get; set; }
     }
 }

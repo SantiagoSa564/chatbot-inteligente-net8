@@ -14,11 +14,13 @@ namespace ChatbotApi.Services.Implementations
     {
         private readonly ApplicationDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly IHostEnvironment _environment;
 
-        public AuthService(ApplicationDbContext context, IConfiguration configuration)
+        public AuthService(ApplicationDbContext context, IConfiguration configuration, IHostEnvironment environment)
         {
             _context = context;
             _configuration = configuration;
+            _environment = environment;
         }
 
         public async Task<AuthResponseDto> RegisterAsync(RegisterDto registerDto)
@@ -57,7 +59,10 @@ namespace ChatbotApi.Services.Implementations
             var usuario = await _context.Usuarios
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == emailNormalized);
 
-            if (usuario == null || !BCrypt.Net.BCrypt.Verify(loginDto.Password, usuario.PasswordHash))
+            // Development seed accounts can also exist in old Supabase imports.
+            bool demoCredentials = !_environment.IsDevelopment() && (emailNormalized, loginDto.Password) is
+                ("admin@chatbot.com", "Admin123!") or ("usuario@chatbot.com", "User123!");
+            if (demoCredentials || usuario == null || !BCrypt.Net.BCrypt.Verify(loginDto.Password, usuario.PasswordHash))
             {
                 throw new UnauthorizedAccessException("Credenciales inválidas (correo o contraseña incorrectos).");
             }

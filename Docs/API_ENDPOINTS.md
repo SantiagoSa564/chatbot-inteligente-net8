@@ -291,7 +291,33 @@ Devuelve el historial de una sesión, ordenado por `timestamp` ascendente.
 
 **Respuesta `200 OK`**: arreglo de objetos con la misma forma que la respuesta del punto 8.
 
-> El endpoint es anónimo y no pagina: cualquiera que conozca el `SessionId` puede leer esa conversación. Es el comportamiento original del proyecto; no se modificó.
+El historial de una cuenta requiere su JWT. La API filtra por `SessionId` y por el usuario del token, tanto al leer el historial como al recuperar contexto para una respuesta. Visitantes y otras cuentas reciben un arreglo vacío si no tienen mensajes propios en esa sesión. En modo invitado, el UUID sigue siendo el identificador de acceso a los mensajes anónimos y no debe compartirse.
+
+### Funciones de Viora AI
+
+| Ruta | Acceso | Resultado |
+| --- | --- | --- |
+| `GET /api/chat/sessions?offset=0` | Cuenta | Hasta 100 conversaciones propias, ordenadas por último mensaje, con título, fechas, favorito y archivo. Los mensajes anteriores a las migraciones siguen apareciendo. |
+| `PUT /api/chat/sessions/{id}` | Propietario | Guarda `title`, `favorite` y `archived`. |
+| `DELETE /api/chat/sessions/{id}` | Propietario | Borra los mensajes y metadatos de esa conversación. Los archivos de la biblioteca se gestionan por separado. |
+| `PUT /api/chat/sessions/messages/{id}/rating` | Propietario | Guarda `positive` (`true`, `false` o `null`). |
+| `GET /api/documents?q=...` | Cuenta | Lista documentos propios y compartidos. El filtro busca por nombre y categoría. |
+| `POST /api/documents` | Cuenta | Sube `file`, `name`, `category` y `shared` como `multipart/form-data`. Compartir documentos requiere Admin. |
+| `PUT /api/documents/{id}` | Propietario | Edita nombre, categoría y visibilidad. |
+| `PUT /api/documents/{id}/content` | Propietario | Reemplaza el archivo mediante `multipart/form-data` con `file`. Si la extracción falla, se conserva la versión anterior. |
+| `DELETE /api/documents/{id}` | Propietario | Elimina el documento y sus fragmentos del índice de búsqueda. |
+| `GET /api/admin/stats?from=AAAA-MM-DD&to=AAAA-MM-DD` | Admin | Agrega datos de PostgreSQL, con fechas UTC, valoraciones positivas y los últimos siete días con consultas. |
+| `GET /api/admin/users?after=0` | Admin | Lista cuentas registradas, sin hashes ni credenciales. |
+| `GET`, `PUT /api/admin/service` | Admin | Consulta proveedor, límites y contadores HTTP del proceso. `PUT` actualiza `instructions` para las futuras respuestas del asistente. |
+| `GET`, `POST /api/support` | Cuenta | Consulta solicitudes propias y crea una nueva con `message`. |
+| `PUT /api/support/{id}/read` | Propietario | Marca como leída la respuesta humana de una solicitud propia. |
+| `GET /api/support/inbox`, `PUT /api/support/inbox/{id}` | Admin | Consulta solicitudes pendientes y responde con `reply`. La respuesta aparece en las notificaciones internas del solicitante. |
+
+`POST /api/chat/send` conserva el JSON por defecto. Con `Accept: text/event-stream` entrega los eventos `delta` que emita el proveedor; `complete` contiene el DTO guardado. Las respuestas locales, los resultados extractivos y las respuestas de proveedores sin streaming llegan en un solo `complete`. Un flujo incompleto emite `error` o se cierra sin `complete`.
+
+Para consultar documentos, envía `consultarDocumentos: true` o un `documentoId` accesible. `fuentes` contiene los nombres y, si se conocen, las páginas de los fragmentos encontrados. La respuesta extractiva se prepara en PostgreSQL y la API sin contactar al proveedor. `sintetizarDocumentos: true` autoriza el envío de esos fragmentos al proveedor configurado o su respaldo. `idioma` admite `es`, `en` y `pt` para respuestas generadas; la interfaz y los extractos mantienen su idioma original.
+
+**Dependencias:** el contenedor instala Poppler para PDF y Tesseract para OCR de PNG, JPEG, WEBP y PDF sin capa de texto de hasta diez páginas (español e inglés). DOCX, TXT UTF‑8 y CSV UTF‑8 se procesan en .NET. El límite de carga es de 10 MB y solo se guardan los fragmentos, sus datos de origen y los metadatos. Las migraciones se aplican al iniciar el servicio. La exportación en PDF usa el diálogo de impresión del navegador; la transferencia a atención es una bandeja asincrónica de la propia app, sin requerir correo ni un sistema externo.
 
 ---
 
@@ -310,7 +336,7 @@ Cobertura CRUD por entidad:
 |---|---|---|---|---|
 | Preguntas / Respuestas | ✅ `POST /api/faqs` | ✅ `GET /api/faqs`, `GET /api/faqs/{id}` | ✅ `PUT /api/faqs/{id}` | ✅ `DELETE /api/faqs/{id}` |
 | Usuarios | ✅ `POST /api/auth/register` | ✅ vía login (devuelve el perfil) | ❌ sin endpoint | ❌ sin endpoint |
-| Conversaciones | ✅ `POST /api/chat/send` | ✅ `GET /api/chat/history/{sessionId}` | ❌ sin endpoint | ❌ sin endpoint |
+| Conversaciones | `POST /api/chat/send` | `GET /api/chat/sessions` y `GET /api/chat/history/{sessionId}` | `PUT /api/chat/sessions/{id}` | `DELETE /api/chat/sessions/{id}` |
 
 Las operaciones que no existen no están simuladas: el frontend no las ofrece y no hay endpoints que las sugieran.
 

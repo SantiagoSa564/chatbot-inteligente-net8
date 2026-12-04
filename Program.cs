@@ -4,7 +4,9 @@ using ChatbotApi.Data;
 using ChatbotApi.Services.Implementations;
 using ChatbotApi.Services.Interfaces;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
@@ -24,10 +26,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
+builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("postgresql");
 
 // 2. Registrar Servicios de Dominio e Integración (Inyección de Dependencias)
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IFaqService, FaqService>();
+builder.Services.AddSingleton<ApiActivity>();
 
 // Registrar HttpClient tipado para AiIntegrationService con timeout de 45 segundos.
 // El respaldo tiene su propio límite de 20 s para no superar el timeout del cliente web.
@@ -149,17 +153,8 @@ var app = builder.Build();
 // 6. Ejecutar Data Seeder al iniciar la aplicación
 using (var scope = app.Services.CreateScope())
 {
-    var services = scope.ServiceProvider;
-    try
-    {
-        var context = services.GetRequiredService<ApplicationDbContext>();
-        await DbInitializer.SeedAsync(context);
-    }
-    catch (Exception ex)
-    {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "Ocurrió un error al ejecutar la migración o el Seed de la base de datos.");
-    }
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await DbInitializer.SeedAsync(context, app.Environment, app.Configuration);
 }
 
 // 7. Pipeline de Middleware HTTP
@@ -176,10 +171,42 @@ app.UseCors("AllowAll");
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+var activity = app.Services.GetRequiredService<ApiActivity>();
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.StartsWithSegments("/api"))
+    {
+        await next(context);
+        return;
+    }
+    try
+    {
+        await next(context);
+        activity.Record(context.Response.StatusCode);
+    }
+    catch (Exception) when (!context.RequestAborted.IsCancellationRequested)
+    {
+        activity.Record(StatusCodes.Status500InternalServerError);
+        throw;
+    }
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    ResponseWriter = (context, report) => context.Response.WriteAsJsonAsync(new { status = report.Status.ToString() })
+});
 
 app.Run();
+
+sealed class DatabaseReadiness(ApplicationDbContext context) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext check, CancellationToken cancellationToken = default)
+        => await context.Database.CanConnectAsync(cancellationToken)
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Unhealthy();
+}

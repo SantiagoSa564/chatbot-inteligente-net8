@@ -13,7 +13,7 @@ before(async () => {
   server = http.createServer(async (req, res) => {
     try {
       const name = req.url.split('?')[0] === '/' ? '/index.html' : req.url.split('?')[0];
-      if (!['/index.html', '/css/styles.css', '/css/chat-v0.css', '/js/app.js', '/images/nexusai/mark.svg', '/images/nexusai/neural.webp', '/vendor/marked/marked.umd.js', '/vendor/dompurify/purify.min.js', '/vendor/fuse.js/fuse.min.js'].includes(name)) { res.writeHead(404).end(); return; }
+      if (!['/index.html', '/css/styles.css', '/css/chat-v0.css', '/js/app.js', '/favicon.svg', '/images/viora/mark.svg', '/vendor/marked/marked.umd.js', '/vendor/dompurify/purify.min.js', '/vendor/fuse.js/fuse.min.js', '/vendor/highlight.js/highlight.min.js'].includes(name)) { res.writeHead(404).end(); return; }
       const types = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
       res.setHeader('Content-Type', types[path.extname(name)] || 'text/html');
       res.end(await fs.readFile(path.join(__dirname, '..', 'wwwroot', name)));
@@ -36,6 +36,7 @@ async function pageFor(t, api = false) {
   await page.route('https://fonts.gstatic.com/**', route => route.abort());
   await page.route('**/api/**', route => {
     if (api && route.request().url().endsWith('/faqs')) return route.fulfill({ json: [faq] });
+    if (api && new URL(route.request().url()).pathname === '/api/chat/sessions') return route.fulfill({ json: [] });
     if (api && route.request().url().endsWith('/auth/login')) return route.fulfill({ json: { usuarioId: 1, nombre: 'Admin real', rol: 'Admin', token: 'real-test-token' } });
     return route.fulfill({ status: 503, json: { mensaje: 'Offline' } });
   });
@@ -63,8 +64,11 @@ async function login(page, role = 'Admin', real = false) {
 }
 async function adminView(page, view = 'faqs') {
   await closeMobileDrawer(page);
-  if (!await page.locator('#admin-navigation').isVisible()) await page.locator('#admin-entry').click();
-  await page.locator(`#tab-${view}`).click();
+  if (!await page.locator('#admin-navigation').isVisible()) {
+    await openSidebar(page);
+    await page.locator('#admin-entry').click();
+  }
+  if (await page.evaluate(() => currentView) !== view) await page.locator(`#tab-${view}`).click();
 }
 async function openSidebar(page) {
   // Viewport resizing can finish before the matchMedia change handler.
@@ -86,7 +90,8 @@ async function publicView(page, view) {
     if (page.viewportSize().width <= 720 && await page.locator('#chat-sidebar').isVisible()) await page.keyboard.press('Escape');
     return;
   }
-  await closeMobileDrawer(page); await page.locator(`#tab-${view}`).click();
+  await openSidebar(page);
+  await page.locator(`#tab-${view}`).click();
 }
 async function fillFaq(page) {
   await page.locator('#edit-faq-categoria').fill('Atención \' " <script>');
@@ -155,7 +160,8 @@ test('visitor and User only see chat and public help, even with direct admin rou
     assert.equal(await page.locator('#settings-modal').isVisible(), false);
     assert.equal(await page.locator('#faqs-table-body tr').count(), 0);
     await page.evaluate(() => { location.hash = '#sql'; });
-    await page.waitForFunction(() => currentView === 'chat');
+    await page.waitForFunction(() => location.hash === '#help');
+    assert.equal(await page.locator('#sidebar-stats').isVisible(), false);
     assert.equal(await page.locator('#admin-navigation').isVisible(), false);
     assert.equal(await page.locator('#sql-table-body tr').count(), 0);
     const before = await page.evaluate(() => conversationsDb.length);
@@ -265,15 +271,16 @@ test('FAQ save refresh keeps the JWT and inactive administrative records', async
 
 test('welcome uses real active FAQs and sends the unchanged API chat contract', async t => {
   const page = await pageFor(t, true);
-  assert.equal(await page.locator('#welcome-topics button').count(), 1);
-  assert.match(await page.locator('#welcome-topics').innerText(), /¿Cuáles son los horarios\?/);
+  assert.deepEqual(await page.locator('#welcome-topics strong').allTextContents(),
+    ['Cuenta y acceso', 'Pagos y facturación', 'Horarios de atención', 'Más temas']);
   const requests = [];
   await page.route('**/api/chat/send', route => {
     const data = route.request().postDataJSON(); requests.push(data);
     return route.fulfill({ json: { conversacionId: 42, sessionId: data.sessionId, preguntaUsuario: data.mensaje, respuestaBot: '**Horario confirmado.**', timestamp: new Date().toISOString() } });
   });
   const sessionId = await page.evaluate(() => currentSessionId);
-  await page.locator('#welcome-topics button').click(); await page.waitForFunction(() => !chatBusy);
+  await page.locator('#welcome-topics').getByRole('button', { name: /Horarios de atención/ }).click();
+  await page.waitForFunction(() => !chatBusy);
   assert.deepEqual(requests, [{ sessionId, mensaje: faq.textoPregunta }]);
   assert.equal(await page.locator('#chat-welcome').isVisible(), false);
   assert.match(await page.locator('#chat-messages-container').innerText(), /Horario confirmado/);
@@ -281,7 +288,7 @@ test('welcome uses real active FAQs and sends the unchanged API chat contract', 
   assert.equal(await page.locator('#chat-welcome').isVisible(), true);
   assert.equal(await page.locator('#chat-scroll-box').evaluate(node => node.scrollTop), 0);
   assert.equal(await page.locator('#chat-input').getAttribute('maxlength'), '1500');
-  assert.equal(await page.locator('.welcome-art').evaluate(img => img.complete && img.naturalWidth > 0 && img.getAttribute('src') === 'images/nexusai/mark.svg'), true);
+  assert.equal(await page.locator('.welcome-mark').evaluate(img => img.complete && img.naturalWidth > 0 && img.getAttribute('src') === 'images/viora/mark.svg'), true);
   assert.equal(await page.locator('.brand-mark').evaluate(img => img.complete && img.naturalWidth > 0), true);
 });
 
@@ -307,19 +314,17 @@ test('theme follows the system until chosen, persists only appearance and preser
   assert.equal(await page.evaluate(() => localStorage.getItem('nexus_ui_theme')), 'invalid-json');
 });
 
-test('Linear workspace rail, on-demand history, adaptive composer and administrative tabs', async t => {
+test('Viora workspace, collapsible history, adaptive composer and administrative tabs', async t => {
   const page = await pageFor(t); await demo(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   const widget = await page.locator('.chat-layout').boundingBox();
   assert.equal(widget.x, 0);
   assert.equal(widget.width, 1280);
   assert.equal(await page.locator('.chat-layout').evaluate(node => getComputedStyle(node).borderRadius), '0px');
-  assert.equal(await page.locator('#chat-sidebar').isVisible(), false);
-  assert.equal((await page.locator('#workspace-rail').boundingBox()).width, 80);
-  await openSidebar(page);
   assert.equal(await page.locator('#chat-sidebar').isVisible(), true);
-  assert.equal((await page.locator('#chat-sidebar').boundingBox()).width, 248);
-  assert.equal((await page.locator('.topbar').boundingBox()).height, 72);
+  assert.equal(await page.locator('#workspace-rail').isVisible(), false);
+  assert.equal((await page.locator('#chat-sidebar').boundingBox()).width, 272);
+  assert.equal((await page.locator('.topbar').boundingBox()).height, 64);
   assert.equal(await page.locator('.top-nav, .view-nav, .chat-heading, .composer-bottom').count(), 0);
   assert.equal(await page.locator('#chat-form #send-button').count(), 1);
   assert.equal(await page.locator('#chat-form #knowledge-button').count(), 1);
@@ -358,25 +363,24 @@ test('Linear workspace rail, on-demand history, adaptive composer and administra
   assert.ok(mobileMetrics.root <= mobileMetrics.viewport + 1, JSON.stringify(mobileMetrics));
 });
 
-test('welcome hub moves the same composer without losing drafts or mobile navigation access', async t => {
+test('welcome keeps the composer visible without losing drafts or mobile navigation access', async t => {
   const page = await pageFor(t, true);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForFunction(() => document.getElementById('composer-area').parentElement.id === 'welcome-composer-slot');
-  assert.equal(await page.locator('#chat-sidebar').isVisible(), false);
+  assert.equal(await page.locator('#composer-area').evaluate(node => node.parentElement.id), 'chat-panel');
+  assert.equal(await page.locator('#chat-sidebar').isVisible(), true);
   await page.locator('#chat-input').fill('Borrador conservado al cambiar de tamaño');
   await page.locator('#chat-input').focus();
   await page.setViewportSize({ width: 375, height: 667 });
   await page.waitForFunction(() => document.getElementById('composer-area').parentElement.id === 'chat-panel');
   assert.equal(await page.locator('#chat-input').inputValue(), 'Borrador conservado al cambiar de tamaño');
-  const rail = await page.locator('#workspace-rail').boundingBox();
   const editor = await page.locator('#chat-form').boundingBox();
-  assert.ok(editor.y + editor.height <= rail.y, 'editor stays above bottom navigation');
+  assert.ok(editor.y + editor.height <= 667, 'editor stays within the mobile viewport');
   await openSidebar(page);
   assert.equal(await page.locator('#workspace-rail').evaluate(node => node.inert), true);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#workspace-rail').evaluate(node => node.inert), false);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForFunction(() => document.getElementById('composer-area').parentElement.id === 'welcome-composer-slot');
+  await page.waitForFunction(() => sidebarOpen);
   await page.route('**/api/chat/send', route => {
     const data = route.request().postDataJSON();
     return route.fulfill({ json: { conversacionId: 81, sessionId: data.sessionId, preguntaUsuario: data.mensaje, respuestaBot: 'Respuesta simulada local.', timestamp: new Date().toISOString() } });
@@ -481,6 +485,7 @@ test('401 clears real identity without demo login, 429 respects Retry-After', as
   assert.equal(await page.evaluate(() => mode), 'api');
   let calls = 0;
   await page.route('**/api/chat/send', route => { calls++; return route.fulfill({ status: 429, headers: { 'Retry-After': '60' } }); });
+  await page.locator('#chat-input').fill('Consulta como visitante');
   await page.locator('#send-button').click(); await page.waitForFunction(() => !chatBusy);
   await page.locator('#send-button').click(); await page.waitForFunction(() => !chatBusy);
   assert.equal(calls, 1);
@@ -585,8 +590,10 @@ test('file opening loads local libraries and works without a CDN', async t => {
   assert.equal(await page.evaluate(() => typeof marked.Marked), 'function');
   assert.equal(await page.evaluate(() => DOMPurify.isSupported), true);
   assert.equal(await page.evaluate(() => typeof Fuse), 'function');
+  assert.equal(await page.evaluate(() => Boolean(hljs.getLanguage('javascript'))), true);
   await demo(page);
-  assert.equal(await page.locator('.bot .markdown-body strong').count(), 1);
+  assert.equal(await page.evaluate(() => renderReply('**Vista local**').querySelector('strong').textContent), 'Vista local');
+  assert.equal(await page.locator('.bot').count(), 0);
   await page.locator('#tab-help').click();
   await page.locator('#help-search-input').fill('contrasea');
   assert.match(await page.locator('#help-list').innerText(), /contraseña/);
@@ -664,7 +671,7 @@ test('responsive layouts, semantic accessibility, reduced motion and modal focus
   assert.equal(await page.locator('#add-faq').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
 });
 
-test('v0 visual surfaces are accessible in dark mode and retain responsive dialogs in both themes', async t => {
+test('Viora surfaces are accessible in dark mode and retain responsive dialogs in both themes', async t => {
   const page = await pageFor(t); await demo(page);
   async function capture(name) {
     if (!process.env.NEXUS_SCREENSHOT_DIR) return;
@@ -694,8 +701,8 @@ test('v0 visual surfaces are accessible in dark mode and retain responsive dialo
   await login(page);
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const view of ['chat', 'help', 'faqs', 'sql']) {
-      if (['faqs', 'sql'].includes(view)) await adminView(page, view);
+    for (const view of ['chat', 'help', 'faqs', 'sql', 'stats']) {
+      if (['faqs', 'sql', 'stats'].includes(view)) await adminView(page, view);
       else await publicView(page, view);
       await accessible(`dark ${view} ${width}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), true);
@@ -709,11 +716,12 @@ test('v0 visual surfaces are accessible in dark mode and retain responsive dialo
     await capture(`faq-editor-dark-${width}`); await page.keyboard.press('Escape');
   }
   await page.locator('#theme-toggle').click();
+  await adminView(page);
   await capture('faqs-light-1440');
   await page.locator('#tab-sql').click(); await capture('sql-light-1440');
 });
 
-test('v0 sidebar groups and searches local conversations without changing their storage', async t => {
+test('Viora sidebar groups and searches local conversations without changing their storage', async t => {
   const page = await pageFor(t, true);
   await openSidebar(page);
   await page.evaluate(() => {
@@ -721,7 +729,7 @@ test('v0 sidebar groups and searches local conversations without changing their 
     sessionsState = Array.from({ length: 35 }, (_, i) => ({ sessionId: newGuid(), title: i === 0 ? 'Atención contraseña' : `Consulta ${i}`, messages: [{ role: 'bot', content: 'Respuesta', timestamp: stamp(i < 10 ? 0 : i < 20 ? 1 : 5) }] }));
     currentSessionId = sessionsState[0].sessionId; saveSessions(); renderSessionsList();
   });
-  assert.deepEqual(await page.locator('#sessions-list .section-label').allTextContents(), ['Hoy', 'Ayer', 'Anteriores']);
+  assert.deepEqual(await page.locator('#sessions-list .section-label').allTextContents(), ['Hoy', 'Ayer', 'Esta semana']);
   const stored = await page.evaluate(() => localStorage.getItem(cacheKey('sessions')));
   await page.locator('#conversation-search').fill('atencion');
   assert.equal(await page.locator('.session-select').count(), 1);
@@ -743,9 +751,16 @@ test('v0 sidebar groups and searches local conversations without changing their 
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#chat-sidebar').isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'sidebar-toggle');
+  await page.setViewportSize({ width: 667, height: 320 });
+  await openSidebar(page);
+  await page.locator('#profile-action-btn').focus();
+  assert.equal(await page.locator('#profile-action-btn').evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    return bounds.top >= 0 && bounds.bottom <= innerHeight;
+  }), true, 'the account button remains reachable in a short landscape viewport');
 });
 
-test('v0 knowledge action sends the original API contract; unsupported feedback never simulates success', async t => {
+test('FAQ action preserves the API contract and feedback is saved locally', async t => {
   const page = await pageFor(t, true); const sent = [];
   await page.route('**/api/chat/send', route => {
     const payload = route.request().postDataJSON(); sent.push(payload);
@@ -757,9 +772,13 @@ test('v0 knowledge action sends the original API contract; unsupported feedback 
   assert.equal(sent.length, 1); assert.equal(sent[0].mensaje, faq.textoPregunta);
   assert.equal(await page.locator('#knowledge-modal').isVisible(), false);
   const actions = page.locator('.bot').last().locator('.message-actions button');
-  assert.equal(await actions.count(), 4);
+  assert.equal(await actions.count(), 8);
   assert.equal(await actions.first().isEnabled(), true);
-  for (const action of await actions.all().then(items => items.slice(1))) assert.equal(await action.isDisabled(), true);
+  const like = actions.and(page.getByRole('button', { name: 'Me gusta', exact: true }));
+  await like.click();
+  assert.equal(await like.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem(cacheKey('sessions')))[0].messages.at(-1).feedback), 'up');
+  assert.equal(await page.getByRole('button', { name: 'Ver fuentes' }).count(), 0);
   await page.locator('#chat-settings').click();
   assert.equal(await page.locator('#preferences-modal').isVisible(), true);
   assert.equal(await page.locator('#settings-modal').isVisible(), false);
@@ -768,4 +787,63 @@ test('v0 knowledge action sends the original API contract; unsupported feedback 
   await page.keyboard.press('Escape');
   assert.equal(sent.length, 1);
   assert.equal(await page.evaluate(() => aiConfig.provider), 'local');
+});
+
+test('stopping a response preserves the draft and leaves the active conversation intact', async t => {
+  const page = await pageFor(t, true);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/chat/send', async route => {
+    await pending;
+    await route.abort().catch(() => {});
+  });
+  try {
+    const text = 'Conservar este borrador';
+    await page.locator('#chat-input').fill(text);
+    const request = page.waitForRequest('**/api/chat/send');
+    await page.locator('#send-button').click();
+    await request;
+    await page.locator('#stop-button').click();
+    await page.waitForFunction(() => !chatBusy);
+    assert.equal(await page.locator('#chat-input').inputValue(), text);
+    assert.equal(await page.locator('#chat-welcome').isVisible(), true);
+    assert.match(await page.locator('#chat-announcement').textContent(), /detenida/);
+    assert.match(await page.locator('#connection-status').textContent(), /API disponible/);
+  } finally {
+    release();
+  }
+});
+
+test('SSE previews provider text before confirmation, then renders the final answer safely', async t => {
+  const page = await pageFor(t, true);
+  await page.evaluate(() => {
+    const fetchOriginal = window.fetch;
+    window.fetch = (url, options) => {
+      if (!url.endsWith('/chat/send')) return fetchOriginal(url, options);
+      const question = JSON.parse(options.body);
+      const encoder = new TextEncoder();
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode('event: delta\ndata: "Fragmento inicial"\n\n'));
+          window.finishResponse = () => {
+            const result = { conversacionId: 123, sessionId: question.sessionId, preguntaUsuario: question.mensaje,
+              respuestaBot: '```javascript\nconst n = 1;\n```', timestamp: new Date().toISOString() };
+            controller.enqueue(encoder.encode(`event: complete\ndata: ${JSON.stringify(result)}\n\n`));
+            controller.close();
+          };
+        }
+      });
+      return Promise.resolve(new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }));
+    };
+  });
+  await page.locator('#chat-input').fill('Genera un ejemplo');
+  await page.locator('#send-button').click();
+  await page.locator('.stream-preview').waitFor();
+  assert.equal(await page.locator('.stream-preview').textContent(), 'Fragmento inicial');
+  assert.equal(await page.evaluate(() => conversationsDb.length), 0);
+  await page.evaluate(() => window.finishResponse());
+  await page.waitForFunction(() => !chatBusy);
+  assert.equal(await page.locator('.stream-preview').count(), 0);
+  assert.equal(await page.locator('.msg-row.bot .hljs-keyword').textContent(), 'const');
+  assert.equal(await page.evaluate(() => conversationsDb.length), 1);
 });

@@ -14,10 +14,33 @@ namespace ChatbotApi.Data
         public DbSet<Pregunta> Preguntas { get; set; }
         public DbSet<Respuesta> Respuestas { get; set; }
         public DbSet<Conversacion> Conversaciones { get; set; }
+        public DbSet<ChatSession> ChatSessions { get; set; }
+        public DbSet<KnowledgeDocument> KnowledgeDocuments { get; set; }
+        public DbSet<KnowledgeFragment> KnowledgeFragments { get; set; }
+        public DbSet<SupportTicket> SupportTickets { get; set; }
+        public DbSet<AssistantSetting> AssistantSettings { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<ChatSession>(entity =>
+            {
+                entity.HasKey(session => new { session.UsuarioId, session.SessionId });
+                entity.HasOne<Usuario>().WithMany().HasForeignKey(session => session.UsuarioId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<KnowledgeDocument>(entity =>
+            {
+                entity.Property(document => document.Name).HasMaxLength(120);
+                entity.Property(document => document.Category).HasMaxLength(100);
+                entity.HasOne<Usuario>().WithMany().HasForeignKey(document => document.OwnerId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasMany(document => document.Fragments).WithOne(fragment => fragment.Document)
+                    .HasForeignKey(fragment => fragment.DocumentId).OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<SupportTicket>()
+                .HasOne<Usuario>().WithMany().HasForeignKey(ticket => ticket.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<AssistantSetting>().Property(setting => setting.Id).ValueGeneratedNever();
 
             // 1. Configuración de Usuarios
             modelBuilder.Entity<Usuario>(entity =>

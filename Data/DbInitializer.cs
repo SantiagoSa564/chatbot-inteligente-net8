@@ -5,13 +5,13 @@ namespace ChatbotApi.Data
 {
     public static class DbInitializer
     {
-        public static async Task SeedAsync(ApplicationDbContext context)
+        public static async Task SeedAsync(ApplicationDbContext context, IHostEnvironment environment, IConfiguration configuration)
         {
             // Asegura que la base de datos y las migraciones estén aplicadas
             await context.Database.MigrateAsync();
 
             // 1. Seed de Usuarios (Admin y Usuario de prueba)
-            if (!await context.Usuarios.AnyAsync())
+            if (environment.IsDevelopment() && !await context.Usuarios.AnyAsync())
             {
                 var usuariosIniciales = new List<Usuario>
                 {
@@ -35,6 +35,32 @@ namespace ChatbotApi.Data
 
                 await context.Usuarios.AddRangeAsync(usuariosIniciales);
                 await context.SaveChangesAsync();
+            }
+            else if (!environment.IsDevelopment())
+            {
+                var email = configuration["BootstrapAdmin:Email"]?.Trim().ToLowerInvariant();
+                var password = configuration["BootstrapAdmin:Password"];
+                if (email is not null || password is not null)
+                {
+                    if (string.IsNullOrWhiteSpace(email) || email.Length > 150 ||
+                        !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email) ||
+                        string.IsNullOrWhiteSpace(password) || password.Length < 12 ||
+                        System.Text.Encoding.UTF8.GetByteCount(password) > 72)
+                        throw new InvalidOperationException("Configure un correo y una contraseña de administración válidos para el arranque.");
+
+                    var existing = await context.Usuarios.SingleOrDefaultAsync(user => user.Email.ToLower() == email);
+                    if (existing is not null && existing.Rol != "Admin")
+                        throw new InvalidOperationException("La cuenta de arranque ya existe sin permisos de administración.");
+                    if (existing is null)
+                    {
+                        context.Usuarios.Add(new Usuario
+                        {
+                            Nombre = "Administrador Principal", Email = email,
+                            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password), Rol = "Admin"
+                        });
+                        await context.SaveChangesAsync();
+                    }
+                }
             }
 
             // 2. Seed de Preguntas Frecuentes (FAQs) y sus Respuestas

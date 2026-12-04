@@ -8,6 +8,8 @@ namespace ChatbotApi.Services.Interfaces
 
     public interface IAiIntegrationService
     {
-        Task<string> GenerateResponseAsync(string userQuestion, IReadOnlyList<ChatTurn>? history = null);
+        Task<string> GenerateResponseAsync(string userQuestion, IReadOnlyList<ChatTurn>? history = null,
+            CancellationToken cancellationToken = default, Func<string, Task>? onDelta = null, string language = "es",
+            string? documentContext = null);
     }
 }

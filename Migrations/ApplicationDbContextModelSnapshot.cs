@@ -22,6 +22,27 @@ namespace ChatbotApi.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ChatbotApi.Models.Entities.AssistantSetting", b =>
+                {
+                    b.Property<int>("Id").HasColumnType("integer");
+                    b.Property<string>("Instructions").IsRequired().HasMaxLength(1500).HasColumnType("character varying(1500)");
+                    b.HasKey("Id");
+                    b.ToTable("AssistantSettings");
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.ChatSession", b =>
+                {
+                    b.Property<int>("UsuarioId").HasColumnType("integer");
+                    b.Property<Guid>("SessionId").HasColumnType("uuid");
+                    b.Property<bool>("Archived").HasColumnType("boolean");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<bool>("Favorite").HasColumnType("boolean");
+                    b.Property<string>("Title").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+                    b.Property<DateTime>("UpdatedAt").HasColumnType("timestamp with time zone");
+                    b.HasKey("UsuarioId", "SessionId");
+                    b.ToTable("ChatSessions");
+                });
+
             modelBuilder.Entity("ChatbotApi.Models.Entities.Conversacion", b =>
                 {
                     b.Property<int>("Id")
@@ -29,6 +50,10 @@ namespace ChatbotApi.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("ConsultaDocumentos").HasColumnType("boolean");
+                    b.Property<Guid?>("DocumentoId").HasColumnType("uuid");
+                    b.Property<string[]>("Fuentes").IsRequired().HasColumnType("text[]");
 
                     b.Property<string>("PreguntaUsuario")
                         .IsRequired()
@@ -49,6 +74,9 @@ namespace ChatbotApi.Migrations
                     b.Property<int?>("UsuarioId")
                         .HasColumnType("integer");
 
+                    b.Property<bool?>("ValoracionPositiva")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SessionId");
@@ -56,6 +84,45 @@ namespace ChatbotApi.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("Conversaciones", (string)null);
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.KnowledgeDocument", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<string>("Category").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+                    b.Property<int>("OwnerId").HasColumnType("integer");
+                    b.Property<bool>("Shared").HasColumnType("boolean");
+                    b.Property<DateTime>("UpdatedAt").HasColumnType("timestamp with time zone");
+                    b.HasKey("Id");
+                    b.HasIndex("OwnerId");
+                    b.ToTable("KnowledgeDocuments");
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.KnowledgeFragment", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+                    b.Property<Guid>("DocumentId").HasColumnType("uuid");
+                    b.Property<int?>("Page").HasColumnType("integer");
+                    b.Property<string>("Text").IsRequired().HasColumnType("text");
+                    b.HasKey("Id");
+                    b.HasIndex("DocumentId");
+                    b.ToTable("KnowledgeFragments");
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<int>("OwnerId").HasColumnType("integer");
+                    b.Property<string>("Message").IsRequired().HasMaxLength(1500).HasColumnType("character varying(1500)");
+                    b.Property<string>("Reply").HasMaxLength(3000).HasColumnType("character varying(3000)");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<DateTime?>("RepliedAt").HasColumnType("timestamp with time zone");
+                    b.Property<DateTime?>("ReadAt").HasColumnType("timestamp with time zone");
+                    b.HasKey("Id");
+                    b.HasIndex("OwnerId");
+                    b.ToTable("SupportTickets");
                 });
 
             modelBuilder.Entity("ChatbotApi.Models.Entities.Pregunta", b =>
@@ -153,6 +220,35 @@ namespace ChatbotApi.Migrations
                         .IsUnique();
 
                     b.ToTable("Usuarios", (string)null);
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.ChatSession", b =>
+                {
+                    b.HasOne("ChatbotApi.Models.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.KnowledgeDocument", b =>
+                {
+                    b.HasOne("ChatbotApi.Models.Entities.Usuario", null).WithMany()
+                        .HasForeignKey("OwnerId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                    b.Navigation("Fragments");
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.KnowledgeFragment", b =>
+                {
+                    b.HasOne("ChatbotApi.Models.Entities.KnowledgeDocument", "Document").WithMany("Fragments")
+                        .HasForeignKey("DocumentId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                    b.Navigation("Document");
+                });
+
+            modelBuilder.Entity("ChatbotApi.Models.Entities.SupportTicket", b =>
+                {
+                    b.HasOne("ChatbotApi.Models.Entities.Usuario", null).WithMany()
+                        .HasForeignKey("OwnerId").OnDelete(DeleteBehavior.Cascade).IsRequired();
                 });
 
             modelBuilder.Entity("ChatbotApi.Models.Entities.Conversacion", b =>

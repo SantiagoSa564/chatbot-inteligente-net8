@@ -14,6 +14,9 @@ RUN dotnet publish ChatbotApi.csproj --configuration Release --no-restore --outp
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish ./
 ENV ASPNETCORE_HTTP_PORTS=8080
 USER $APP_UID

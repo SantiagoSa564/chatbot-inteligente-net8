@@ -3,48 +3,59 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Atención al Usuario · NexusAI</title>
-  <link rel="stylesheet" href="css/styles.css?v=linear-workspace-2">
-  <link rel="stylesheet" href="css/chat-v0.css?v=linear-workspace-2">
+  <title>Viora AI · Tu asistente inteligente</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0B0D12">
+  <link rel="stylesheet" href="css/styles.css?v=viora-1">
+  <link rel="stylesheet" href="css/chat-v0.css?v=viora-3">
   <script src="vendor/marked/marked.umd.js" defer></script>
   <script src="vendor/dompurify/purify.min.js" defer></script>
   <script src="vendor/fuse.js/fuse.min.js" defer></script>
-  <script src="js/app.js?v=linear-workspace-2" defer></script>
+  <script src="vendor/highlight.js/highlight.min.js" defer></script>
+  <script src="js/app.js?v=viora-2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
-  <!-- Linear-inspired NexusAI workspace. Existing API contracts and element IDs are preserved. -->
   <div id="app-layout" class="layout chat-layout">
     <button id="sidebar-backdrop" class="backdrop" aria-label="Cerrar menú" type="button" tabindex="-1"></button>
-    <nav id="workspace-rail" class="workspace-rail" aria-label="Secciones del centro de atención">
-      <a class="brand" href="#chat" aria-label="NexusAI, volver al chat"><img class="brand-mark" src="images/nexusai/mark.svg" width="32" height="32" alt=""><span>Nexus<span class="brand-accent">AI</span></span></a>
-      <div class="rail-sections">
-        <button id="tab-chat" class="rail-link active" aria-label="Volver al chat" title="Volver al chat" aria-current="page" aria-controls="view-chat" data-view="chat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg><span>Chat</span></button>
-        <button id="tab-help" class="rail-link" aria-label="Preguntas frecuentes" title="Preguntas frecuentes" aria-controls="view-help" data-view="help" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg><span>Ayuda</span></button>
-        <button id="admin-entry" class="rail-link" aria-label="Administración" title="Administración" data-view="faqs" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Gestión</span></button>
+    <!-- El rail histórico se conserva vacío para no romper el estado de foco existente. -->
+    <nav id="workspace-rail" class="workspace-rail" aria-hidden="true" hidden></nav>
+    <aside id="chat-sidebar" class="sidebar" aria-label="Navegación y conversaciones">
+      <div class="side-head">
+        <a class="brand" href="#chat" aria-label="Viora AI, volver al chat"><img class="brand-mark" src="images/viora/mark.svg" width="32" height="32" alt=""><span>Viora <span class="brand-accent">AI</span></span></a>
+        <button id="sidebar-close" class="icon" type="button" aria-label="Contraer menú" title="Contraer menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>
       </div>
-      <div class="rail-footer">
-        <button id="chat-settings" class="rail-link" aria-label="Configuración" title="Configuración" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 17h18"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg><span>Ajustes</span></button>
-        <button id="enter-demo" class="rail-link" aria-label="Modo demostración" title="Modo demostración" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 20h16l-6-10V3M7 15h10"/></svg><span>Demo</span></button>
-        <p id="demo-active" class="demo-active" hidden><span class="sr-only">Modo demostración</span><span class="tag">Demo</span></p>
-      </div>
-    </nav>
-    <aside id="chat-sidebar" class="sidebar" aria-label="Temas y conversaciones">
-      <div class="side-head"><h2>Conversaciones</h2><button id="sidebar-close" class="icon" type="button" aria-label="Contraer menú"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m7-13-4 4 4 4"/></svg></button></div>
-      <button id="new-session" class="primary new" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M16 3l5 5-10 10-5 1 1-5Z"/></svg>Nueva conversación</button>
-      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span class="sr-only">Buscar conversaciones</span><input id="conversation-search" type="search" placeholder="Buscar conversación…" autocomplete="off"><kbd class="key" aria-hidden="true">Ctrl K</kbd></label>
+      <button id="new-session" class="primary new" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva conversación</button>
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span class="sr-only">Buscar conversaciones</span><input id="conversation-search" type="search" placeholder="Buscar conversaciones…" autocomplete="off"><kbd class="key" aria-hidden="true">Ctrl K</kbd></label>
+      <nav class="side-nav" aria-label="Secciones principales">
+        <button id="tab-chat" class="nav-link active" aria-label="Chat" title="Chat" aria-current="page" aria-controls="view-chat" data-view="chat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg><span>Chat</span></button>
+        <button id="sidebar-conversations" class="nav-link" aria-label="Buscar conversaciones" title="Buscar conversaciones" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 13h5"/></svg><span>Conversaciones</span></button>
+        <button id="sidebar-knowledge" class="nav-link" aria-label="Base de conocimiento" title="Base de conocimiento" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-7-2-10-1v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v15"/></svg><span>Base de conocimiento</span></button>
+        <button id="tab-help" class="nav-link" aria-label="Centro de ayuda" title="Centro de ayuda" aria-controls="view-help" data-view="help" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/></svg><span>Ayuda</span></button>
+        <button id="admin-entry" class="nav-link" aria-label="Administración" title="Administración" data-view="faqs" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Administración</span></button>
+        <button id="sidebar-stats" class="nav-link" aria-label="Estadísticas" title="Estadísticas" data-view="stats" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>Estadísticas</span></button>
+      </nav>
       <div class="history-heading" aria-hidden="true">Conversaciones</div>
       <nav id="sessions-list" class="history session-list" aria-label="Historial de conversaciones"></nav>
       <div class="side-foot">
+        <button id="chat-settings" class="nav-link" aria-label="Ajustes" title="Ajustes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 17h18"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg><span>Ajustes</span></button>
+        <button id="enter-demo" class="nav-link" aria-label="Modo demostración" title="Modo demostración" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 20h16l-6-10V3M7 15h10"/></svg><span>Demo</span></button>
+        <p id="demo-active" class="demo-active" hidden><span class="sr-only">Modo demostración</span><span class="tag">Demo</span></p>
         <div class="account"><span class="avatar user-avatar" aria-hidden="true">V</span><div class="account-copy"><strong id="profile-name">Visitante</strong><small id="profile-role">Sin iniciar sesión</small></div><button id="profile-action-btn" class="icon" type="button" aria-label="Iniciar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M9 12h12m-4-4 4 4-4 4"/></svg></button></div>
       </div>
     </aside>
     <div class="stage" id="app-stage">
       <header class="topbar">
-        <button id="sidebar-toggle" class="icon mobile-open history-toggle" type="button" aria-label="Abrir historial de conversaciones" aria-controls="chat-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.5-6.2M3 3v5h5m4-1v5l3 2"/></svg><span>Conversaciones</span></button>
-        <span class="workspace-breadcrumb">Centro de atención</span><span class="breadcrumb-divider" aria-hidden="true">/</span>
-        <h1 id="chat-title" tabindex="-1">Asistente NexusAI</h1>
-        <div class="top-actions"><span id="connection-status" class="badge" role="status">Comprobando…</span><button id="theme-toggle" class="icon" type="button" aria-label="Cambiar a modo oscuro" aria-pressed="false"><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button><button id="account-shortcut" class="account-shortcut" aria-label="Abrir menú de cuenta" type="button"><span class="avatar user-avatar" aria-hidden="true">V</span></button></div>
+        <button id="sidebar-toggle" class="icon history-toggle" type="button" aria-label="Abrir conversaciones" aria-controls="chat-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="sr-only">Conversaciones</span></button>
+        <div class="topbar-title">
+          <h1 id="chat-title" tabindex="-1">Nueva conversación</h1>
+          <button id="edit-title" class="icon small" type="button" aria-label="Editar título de la conversación" title="Editar título"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        </div>
+        <div class="top-actions">
+          <span id="connection-status" class="badge" role="status">Comprobando…</span>
+          <button id="notifications-button" class="icon" type="button" aria-label="Atención humana y notificaciones" title="Atención humana y notificaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+          <button id="theme-toggle" class="icon theme-toggle" type="button" aria-label="Cambiar a modo oscuro" aria-pressed="false"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span></button>
+        </div>
       </header>
   <main id="main-content" tabindex="-1">
     <div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -56,21 +67,35 @@
           <div id="chat-scroll-box" class="chat-scroll" tabindex="0" role="region" aria-label="Mensajes de la conversación">
             <div class="chat-wrap">
             <div id="chat-welcome" class="chat-welcome">
-              <section class="hero" aria-labelledby="welcome-title"><div class="hero-copy"><div class="eyebrow"><img class="welcome-art" src="images/nexusai/mark.svg" width="24" height="24" alt="">Tu asistente inteligente</div><h2 id="welcome-title">¡Hola, Visitante!</h2><p>¿En qué puedo ayudarte hoy?</p></div><div id="welcome-composer-slot"></div></section>
-              <section class="welcome-reference" aria-labelledby="suggestions-title"><div class="suggest-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg><h2 id="suggestions-title">Sugerencias para empezar</h2></div><div id="welcome-topics" class="welcome-topics"></div><button class="reference-help" data-view="help" type="button">Ver toda la ayuda <span aria-hidden="true">→</span></button></section>
+              <div class="welcome-inner">
+                <img class="welcome-mark" src="images/viora/mark.svg" width="64" height="64" alt="">
+                <h2 id="welcome-title">¡Hola, Visitante!</h2>
+                <p class="welcome-sub">¿En qué puedo ayudarte hoy?</p>
+                <div id="welcome-topics" class="welcome-topics"></div>
+              </div>
             </div>
             <div id="chat-messages-container"></div>
             </div>
+            <button id="scroll-bottom" class="scroll-bottom" type="button" aria-label="Volver al último mensaje" title="Volver al último mensaje" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg></button>
           </div>
           <div id="composer-area" class="composer-wrap">
-          <p id="typing-row" class="typing-status" hidden>NexusAI está escribiendo…</p>
+          <p id="typing-row" class="typing-status" hidden>Viora AI está escribiendo…</p>
           <form id="chat-form" class="composer composer-field">
-            <label for="chat-input" class="sr-only">Su mensaje</label><textarea id="chat-input" class="form-input" rows="1" maxlength="1500" required aria-describedby="chat-help chat-error" placeholder="Escribe tu mensaje aquí…"></textarea>
-            <div class="composer-tools"><button id="knowledge-button" type="button" class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-7-2-10-1v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v15"/></svg>Base de conocimiento</button><button id="send-button" class="send" type="submit" aria-label="Enviar mensaje"><span id="send-label" class="sr-only">Enviar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 6-6 6 6M12 6v14"/></svg></button></div>
-            <p id="chat-help" class="composer-hint">Enter para enviar · Shift + Enter para nueva línea</p>
+            <label for="chat-input" class="sr-only">Su mensaje</label>
+            <div id="attachment-preview" class="attachment-preview" hidden></div>
+            <label id="synthesize-label" class="check-label" hidden><input id="synthesize-documents" type="checkbox"> Sintetizar con IA: compartir los fragmentos encontrados con el proveedor de IA configurado o su respaldo.</label>
+            <div class="composer-row">
+              <button id="attach-button" class="icon" type="button" aria-label="Adjuntar archivo" title="Adjuntar archivo (PDF, TXT, DOCX, CSV o imagen)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 11.5-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10 18a2 2 0 0 1-3-3l8.5-8.5"/></svg></button>
+              <input id="attachment-input" type="file" accept=".pdf,.txt,.docx,.csv,image/png,image/jpeg,image/webp" hidden>
+              <textarea id="chat-input" class="form-input" rows="1" maxlength="1500" required aria-describedby="chat-help chat-error" placeholder="Pregúntame lo que necesites..."></textarea>
+              <button id="mic-button" class="icon" type="button" aria-label="Dictar mensaje" title="Dictar mensaje"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
+              <button id="stop-button" class="send stop" type="button" aria-label="Detener respuesta" title="Detener respuesta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+              <button id="send-button" class="send" type="submit" aria-label="Enviar mensaje"><span id="send-label" class="sr-only">Enviar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 6-6 6 6M12 6v14"/></svg></button>
+            </div>
+            <div class="composer-tools"><button id="knowledge-button" type="button" class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-7-2-10-1v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v15"/></svg>Consultar documentos</button><p id="chat-help" class="composer-hint">Enter para enviar · Shift + Enter para nueva línea</p></div>
             <p id="chat-error" class="form-error" role="alert" hidden></p>
           </form>
-          <p class="disclaimer composer-privacy">NexusAI puede cometer errores. Verifica la información importante. No compartas datos sensibles.</p>
+          <p class="disclaimer composer-privacy">Viora AI puede cometer errores. Verifica la información importante. No compartas datos sensibles.</p>
           </div>
         </div>
     </section>
@@ -79,10 +104,11 @@
 
     <div id="admin-shell" class="admin-shell" hidden>
       <nav id="admin-navigation" class="admin-navigation" aria-label="Panel administrativo" hidden>
-        <div class="admin-rail-brand"><img class="admin-rail-mark" src="images/nexusai/mark.svg" width="32" height="32" alt=""><span>Panel de gestión<small>NexusAI</small></span></div>
+        <div class="admin-rail-brand"><img class="admin-rail-mark" src="images/viora/mark.svg" width="32" height="32" alt=""><span>Panel de gestión<small>Viora AI</small></span></div>
         <span class="admin-label">Administración</span>
         <button id="tab-faqs" class="nav-tab" aria-controls="view-faqs" data-view="faqs" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8 12h8M8 16h6"/></svg><span>Preguntas y respuestas</span></button>
         <button id="tab-sql" class="nav-tab" aria-controls="view-sql" data-view="sql" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 5h16v15H4zM8 2v6M16 2v6M4 10h16M8 14h3M8 17h6"/></svg><span>Registros locales</span></button>
+        <button id="tab-stats" class="nav-tab" aria-controls="view-stats" data-view="stats" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>Estadísticas</span></button>
         <button id="settings-button" class="btn btn-quiet" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg><span>Ajustes del servicio</span></button>
         <div class="admin-rail-footer"><button id="admin-return" class="btn" data-view="chat" type="button">← Volver al chat</button><p>Acceso de administrador</p></div>
       </nav>
@@ -98,18 +124,109 @@
       <div class="kpi-grid"><div class="panel kpi"><h2>Consultas en esta bitácora local</h2><p id="kpi-total-chats">0</p></div><div class="panel kpi"><h2>Sesiones únicas registradas aquí</h2><p id="kpi-unique-sessions">0</p></div><div class="panel kpi"><h2>FAQs activas cargadas</h2><p id="kpi-active-faqs">0</p></div></div>
       <div class="panel"><div class="table-scroll" tabindex="0" role="region" aria-label="Historial local, desplazamiento horizontal disponible"><table class="data-table"><caption class="sr-only">Copia local de consultas enviadas y respuestas recibidas</caption><thead><tr><th scope="col">N.º</th><th scope="col">Sesión</th><th scope="col">Usuario</th><th scope="col">Consulta</th><th scope="col">Respuesta</th><th scope="col">Fecha y hora</th></tr></thead><tbody id="sql-table-body"></tbody></table></div></div>
     </section>
+
+    <section id="view-stats" aria-labelledby="stats-title" hidden>
+      <div class="page-heading"><div><p class="eyebrow">Panel administrativo</p><h1 id="stats-title" tabindex="-1">Estadísticas</h1><p id="stats-description" class="muted"></p></div></div>
+      <div class="stats-toolbar">
+        <div><label for="stats-from">Desde</label><input id="stats-from" class="form-input" type="date"></div>
+        <div><label for="stats-to">Hasta</label><input id="stats-to" class="form-input" type="date"></div>
+        <button id="stats-clear" class="btn btn-secondary" type="button">Limpiar filtros</button>
+      </div>
+      <p id="stats-error" class="form-error" role="alert" hidden></p>
+      <p id="stats-loading" class="muted" role="status" hidden>Cargando estadísticas…</p>
+      <div class="kpi-grid">
+        <div class="panel kpi"><h2>Consultas</h2><p id="stats-total">0</p></div>
+        <div class="panel kpi"><h2>Sesiones únicas</h2><p id="stats-sessions">0</p></div>
+        <div class="panel kpi"><h2>Valoraciones positivas</h2><p id="stats-positive">0</p></div>
+      </div>
+      <div class="panel chart-panel"><h2>Últimos siete días con consultas</h2><p id="stats-empty" class="muted" hidden>No hay datos en el período seleccionado.</p><div id="stats-chart" class="chart-bars" role="img" aria-label="Gráfico de consultas por día"></div></div>
+      <div class="action-row" id="admin-online-tools" hidden>
+        <button id="admin-users" class="btn btn-secondary" type="button">Usuarios</button>
+        <button id="admin-service" class="btn btn-secondary" type="button">Estado y configuración del servicio</button>
+        <button id="admin-support" class="btn btn-secondary" type="button">Solicitudes de atención</button>
+      </div>
+    </section>
     </div>
   </main>
     </div>
   </div>
 
-  <dialog id="knowledge-modal" aria-labelledby="knowledge-title"><div class="panel-header"><h2 id="knowledge-title">Base de conocimiento</h2><button class="btn btn-secondary" type="button" data-close="knowledge-modal">Cerrar</button></div><div class="modal-body"><p id="faq-count-label" class="field-help"></p><div id="quick-topics-list" class="topic-list"></div><button id="see-all-help" class="btn btn-secondary" type="button">Ver toda la ayuda →</button></div></dialog>
-  <dialog id="preferences-modal" aria-labelledby="preferences-title"><div class="panel-header"><h2 id="preferences-title">Preferencias visuales</h2><button class="btn btn-secondary" type="button" data-close="preferences-modal">Cerrar</button></div><div class="modal-body"><label for="theme-select">Apariencia<select id="theme-select" class="form-input"><option value="light">Claro</option><option value="dark">Oscuro</option></select></label><p class="field-help">Solo se guarda la apariencia en este navegador. La configuración del proveedor pertenece al administrador.</p></div></dialog>
+  <dialog id="knowledge-modal" aria-labelledby="knowledge-title">
+    <div class="panel-header"><h2 id="knowledge-title">Base de conocimiento</h2><button class="btn btn-secondary" type="button" data-close="knowledge-modal">Cerrar</button></div>
+    <div class="modal-body">
+      <section id="knowledge-documents" aria-labelledby="knowledge-documents-title" hidden>
+        <h3 id="knowledge-documents-title">Documentos</h3>
+        <p class="field-help">Los documentos privados solo están disponibles en tu cuenta. Los fragmentos solo se envían al proveedor de IA si eliges sintetizarlos al consultar.</p>
+        <form id="document-search-form" class="filter-bar">
+          <label for="document-search">Nombre o categoría</label>
+          <input id="document-search" class="form-input" type="search" maxlength="120">
+          <button class="btn btn-secondary" type="submit">Buscar</button>
+        </form>
+        <div class="action-row">
+          <button id="query-all-documents" class="btn btn-secondary" type="button">Consultar todos los documentos</button>
+          <button id="new-document" class="btn btn-secondary" type="button">Subir documento</button>
+        </div>
+        <p id="documents-status" class="muted" role="status"></p>
+        <p id="documents-error" class="form-error" role="alert" hidden></p>
+        <div id="documents-list" class="topic-list"></div>
+      </section>
+      <p id="documents-signin" class="muted">Inicia sesión en el servicio para consultar documentos.</p>
+      <h3>Preguntas frecuentes</h3>
+      <p id="faq-count-label" class="field-help"></p><div id="quick-topics-list" class="topic-list"></div>
+      <button id="see-all-help" class="btn btn-secondary" type="button">Ver toda la ayuda →</button>
+    </div>
+  </dialog>
+  <dialog id="document-modal" aria-labelledby="document-title">
+    <div class="panel-header"><h2 id="document-title">Documento</h2><button class="btn btn-secondary" type="button" data-close="document-modal">Cerrar</button></div>
+    <form id="document-form" class="modal-body">
+      <div id="document-file-field"><label for="document-file">Archivo (hasta 10 MB)</label><input id="document-file" class="form-input" type="file" accept=".pdf,.txt,.docx,.csv,.png,.jpg,.jpeg,.webp"></div>
+      <div id="document-metadata-fields">
+        <label for="document-name">Nombre</label><input id="document-name" class="form-input" maxlength="120" required>
+        <label for="document-category">Categoría</label><input id="document-category" class="form-input" maxlength="100">
+        <label class="check-label" id="document-shared-field"><input id="document-shared" type="checkbox"> Compartir con cuentas registradas</label>
+      </div>
+      <p id="document-status" class="muted" role="status"></p><p id="document-error" class="form-error" role="alert" hidden></p>
+      <button id="save-document" class="btn btn-primary" type="submit">Guardar documento</button>
+    </form>
+  </dialog>
+  <dialog id="preferences-modal" aria-labelledby="preferences-title"><div class="panel-header"><h2 id="preferences-title">Ajustes del chat</h2><button class="btn btn-secondary" type="button" data-close="preferences-modal">Cerrar</button></div><div class="modal-body"><label for="theme-select">Apariencia<select id="theme-select" class="form-input"><option value="auto">Automático (sistema)</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label><label for="response-language">Idioma de las respuestas de IA<select id="response-language" class="form-input"><option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option></select></label><p class="field-help">Esta opción se aplica a las respuestas del proveedor de IA del servidor. La interfaz, las FAQs y los fragmentos de documentos conservan su idioma original.</p></div></dialog>
+
+  <dialog id="notifications-modal" aria-labelledby="notifications-title">
+    <div class="panel-header"><h2 id="notifications-title">Atención humana y notificaciones</h2><button class="btn btn-secondary" type="button" data-close="notifications-modal">Cerrar</button></div>
+    <div class="modal-body">
+      <p id="support-status" class="muted" role="status"></p>
+      <p id="support-error" class="form-error" role="alert" hidden></p>
+      <div id="support-requests" class="topic-list"></div>
+      <form id="support-form" hidden>
+        <label for="support-message">Mensaje para el equipo de atención</label>
+        <textarea id="support-message" class="form-input" maxlength="1500" rows="4" required></textarea>
+        <p class="field-help">Solo se envía lo que escribas aquí. Las respuestas del equipo aparecen en esta pantalla.</p>
+        <button class="btn btn-primary" type="submit">Solicitar atención humana</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="admin-tools-modal" aria-labelledby="admin-tools-title">
+    <div class="panel-header"><h2 id="admin-tools-title">Administración</h2><button class="btn btn-secondary" type="button" data-close="admin-tools-modal">Cerrar</button></div>
+    <div class="modal-body">
+      <p id="admin-tools-status" class="muted" role="status"></p>
+      <p id="admin-tools-error" class="form-error" role="alert" hidden></p>
+      <div id="admin-tools-list" class="topic-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="title-modal" aria-labelledby="title-modal-title">
+    <div class="panel-header"><h2 id="title-modal-title">Editar título</h2><button type="button" class="btn btn-secondary" data-close="title-modal">Cerrar</button></div>
+    <form id="title-form" class="modal-body">
+      <div><label for="title-input">Título de la conversación</label><input class="form-input" id="title-input" maxlength="120" required aria-describedby="title-error"></div>
+      <p id="title-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="title-modal">Cancelar</button><button class="btn btn-primary" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
 
   <dialog id="auth-modal" aria-labelledby="auth-title">
-    <div class="panel-header"><h2 id="auth-title">Bienvenido a NexusAI</h2><button type="button" class="btn btn-secondary" data-close="auth-modal">Cerrar</button></div>
+    <div class="panel-header"><h2 id="auth-title">Bienvenido a Viora AI</h2><button type="button" class="btn btn-secondary" data-close="auth-modal">Cerrar</button></div>
     <div class="auth-layout">
-    <aside class="auth-art" aria-label="Acerca de NexusAI"><img src="images/nexusai/mark.svg" width="44" height="44" alt=""><h3>Respuestas claras.<br>Atención más cercana.</h3><p>Acceda a su espacio de atención. Sus credenciales y su token no se guardan en este navegador.</p><div class="auth-orbit" aria-hidden="true"></div></aside>
+    <aside class="auth-art" aria-label="Acerca de Viora AI"><img src="images/viora/mark.svg" width="44" height="44" alt=""><h3>Respuestas claras.<br>Atención más cercana.</h3><p>Acceda a su espacio de atención. Sus credenciales y su token no se guardan en este navegador.</p><div class="auth-orbit" aria-hidden="true"></div></aside>
     <form id="auth-form" class="modal-body">
       <p id="auth-mode-description" class="muted"></p>
       <details id="demo-accounts" class="notice" hidden><summary>Probar una cuenta de demostración</summary><p>Estas cuentas no dan acceso al servidor.</p><div class="action-row"><button type="button" class="btn btn-secondary" data-demo-role="Admin">Cargar Admin</button><button type="button" class="btn btn-secondary" data-demo-role="User">Cargar User</button></div></details>
@@ -152,5 +269,6 @@
   </dialog>
   <div id="chat-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   <noscript><p class="notice">Active JavaScript para usar el centro de consultas.</p></noscript>
+  <section id="print-reply" aria-hidden="true"></section>
 </body>
 </html>
