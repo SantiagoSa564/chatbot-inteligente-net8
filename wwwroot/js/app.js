@@ -456,7 +456,7 @@ function renderQuickTopics() {
 function positionComposer() {
   const area = $('composer-area');
   const inWelcome = !$('chat-welcome').hidden && !sidebarOpen
-    && window.matchMedia('(min-width: 1100px) and (min-height: 740px)').matches;
+    && window.matchMedia('(min-width: 1100px)').matches;
   const target = inWelcome ? $('welcome-composer-slot') : $('chat-panel');
   $('chat-panel').classList.toggle('hub-composer', inWelcome);
   if (area.parentElement === target) return;
@@ -881,7 +881,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('theme-select').addEventListener('change', () => { applyTheme($('theme-select').value); store('nexus_ui_theme', $('theme-select').value); });
   window.matchMedia('(max-width: 720px)').addEventListener('change', () => setSidebarOpen(false, false));
-  window.matchMedia('(min-width: 1100px) and (min-height: 740px)').addEventListener('change', positionComposer);
+  window.matchMedia('(min-width: 1100px)').addEventListener('change', positionComposer);
   document.addEventListener('keydown', event => {
     const mobile = window.matchMedia('(max-width: 720px)').matches;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
