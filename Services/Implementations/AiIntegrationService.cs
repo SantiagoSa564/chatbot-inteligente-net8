@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -41,11 +42,14 @@ namespace ChatbotApi.Services.Implementations
                 .ToListAsync();
 
             var faqContextBuilder = new StringBuilder();
+            var faqMatches = new List<(string Question, string Answer)>();
             if (activeFaqs.Any())
             {
                 foreach (var faq in activeFaqs)
                 {
                     var respuestaTexto = faq.Respuestas.FirstOrDefault()?.TextoRespuesta ?? "Sin respuesta registrada.";
+                    if (!string.IsNullOrWhiteSpace(respuestaTexto) && respuestaTexto != "Sin respuesta registrada.")
+                        faqMatches.Add((faq.TextoPregunta, respuestaTexto));
                     faqContextBuilder.AppendLine($"- Categoría: [{faq.Categoria}]");
                     faqContextBuilder.AppendLine($"  Pregunta: {faq.TextoPregunta}");
                     faqContextBuilder.AppendLine($"  Respuesta Oficial: {respuestaTexto}");
@@ -55,6 +59,14 @@ namespace ChatbotApi.Services.Implementations
             else
             {
                 faqContextBuilder.AppendLine("Actualmente no hay preguntas frecuentes registradas en la base de conocimiento.");
+            }
+
+            // Respuesta instantánea: si la consulta coincide con claridad con una FAQ
+            // oficial, se responde desde la base de conocimiento sin esperar al LLM.
+            if (faqMatches.Count > 0 && TryMatchFaq(userQuestion, faqMatches, out string instantAnswer))
+            {
+                _logger.LogInformation("Consulta respondida al instante desde la base de conocimiento (coincidencia con FAQ).");
+                return instantAnswer;
             }
 
             // 2. Construir el System Prompt institucional y conversacional
@@ -84,6 +96,12 @@ B) Mantener una conversación fluida y natural con el usuario e interactuar sobr
                 return await UseFallbackOrErrorAsync(systemPrompt, conversation);
             }
 
+            if (PrimaryProviderOnCooldown)
+            {
+                _logger.LogInformation("El proveedor principal está en enfriamiento tras un fallo; se usa el respaldo.");
+                return await UseFallbackOrErrorAsync(systemPrompt, conversation);
+            }
+
             try
             {
                 if (provider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase))
@@ -97,20 +115,35 @@ B) Mantener una conversación fluida y natural con el usuario e interactuar sobr
             }
             catch (HttpRequestException httpEx)
             {
+                MarkPrimaryFailure();
                 _logger.LogError(httpEx, "Error de comunicación HTTP al invocar la API de IA ({Provider}).", provider);
                 return await UseFallbackOrErrorAsync(systemPrompt, conversation);
             }
             catch (OperationCanceledException timeoutEx)
             {
+                MarkPrimaryFailure();
                 _logger.LogError(timeoutEx, "Tiempo de espera agotado al invocar la API de IA ({Provider}).", provider);
                 return await UseFallbackOrErrorAsync(systemPrompt, conversation);
             }
             catch (Exception ex)
             {
+                MarkPrimaryFailure();
                 _logger.LogError(ex, "Error inesperado en AiIntegrationService.");
                 return await UseFallbackOrErrorAsync(systemPrompt, conversation);
             }
         }
+
+        // Tras un fallo del proveedor principal se evita reintentarlo durante un
+        // tiempo breve, para que el usuario reciba la respuesta del respaldo rápido.
+        private static long _primaryCooldownUntilMs;
+
+        private static bool PrimaryProviderOnCooldown =>
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() < Interlocked.Read(ref _primaryCooldownUntilMs);
+
+        private static void MarkPrimaryFailure() =>
+            Interlocked.Exchange(
+                ref _primaryCooldownUntilMs,
+                DateTimeOffset.UtcNow.AddSeconds(90).ToUnixTimeMilliseconds());
 
         private async Task<string> UseFallbackOrErrorAsync(string systemPrompt, IReadOnlyList<ChatTurn> conversation)
         {
@@ -193,6 +226,108 @@ B) Mantener una conversación fluida y natural con el usuario e interactuar sobr
             return conversation;
         }
 
+        /// <summary>
+        /// Compara la consulta con las preguntas registradas usando palabras
+        /// significativas (sin tildes ni palabras vacías). Devuelve la respuesta
+        /// oficial solo ante una coincidencia alta para no responder de más.
+        /// </summary>
+        private static bool TryMatchFaq(string question, IReadOnlyList<(string Question, string Answer)> faqs, out string answer)
+        {
+            answer = string.Empty;
+            var queryTokens = Tokenize(question);
+            if (queryTokens.Count == 0)
+                return false;
+
+            string queryText = string.Join(' ', queryTokens);
+            double bestScore = 0;
+            string? bestAnswer = null;
+
+            foreach (var faq in faqs)
+            {
+                var faqTokens = Tokenize(faq.Question);
+                if (faqTokens.Count == 0)
+                    continue;
+
+                double score;
+                if (string.Join(' ', faqTokens) == queryText)
+                {
+                    score = 1;
+                }
+                else
+                {
+                    // Consultas de una sola palabra solo cuentan si coinciden exactamente.
+                    if (queryTokens.Count < 2)
+                        continue;
+
+                    int overlap = queryTokens.Count(queryToken => faqTokens.Any(faqToken => TokensMatch(queryToken, faqToken)));
+                    if (overlap < 2)
+                        continue;
+
+                    score = (2d * overlap) / (queryTokens.Count + faqTokens.Count);
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestAnswer = faq.Answer;
+                }
+            }
+
+            if (bestAnswer is null || bestScore < 0.65)
+                return false;
+
+            answer = bestAnswer;
+            return true;
+        }
+
+        // Palabras vacías que no aportan al comparar la intención de la consulta.
+        private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
+        {
+            "a", "al", "algo", "algun", "alguna", "algunas", "algunos", "ante", "antes",
+            "como", "con", "contra", "cual", "cuales", "cuando", "cuanto", "de", "del",
+            "desde", "donde", "dos", "el", "ella", "ellas", "ello", "ellos", "en", "entre",
+            "era", "es", "esa", "esas", "ese", "eso", "esos", "esta", "estan", "estas",
+            "este", "esto", "estos", "fue", "fueron", "ha", "han", "hasta", "hay", "la",
+            "las", "le", "les", "lo", "los", "me", "mi", "mis", "mucho", "muy", "mas",
+            "nos", "o", "otra", "otro", "para", "pero", "por", "puedo", "que", "quien",
+            "se", "sea", "ser", "si", "sin", "sobre", "son", "su", "sus", "tambien",
+            "te", "tiene", "tu", "tus", "un", "una", "unas", "uno", "unos", "y", "ya", "yo"
+        };
+
+        /// <summary>
+        /// Dos palabras cuentan como la misma cuando son iguales o comparten sus
+        /// primeros seis caracteres (horario/horarios, aceptan/aceptados).
+        /// </summary>
+        private static bool TokensMatch(string left, string right)
+        {
+            if (string.Equals(left, right, StringComparison.Ordinal))
+                return true;
+
+            const int prefixLength = 6;
+            return left.Length >= prefixLength
+                && right.Length >= prefixLength
+                && left.AsSpan(0, prefixLength).SequenceEqual(right.AsSpan(0, prefixLength));
+        }
+
+        private static List<string> Tokenize(string text)
+        {
+            string decomposed = text.Normalize(NormalizationForm.FormD);
+            var builder = new StringBuilder(decomposed.Length);
+            foreach (char character in decomposed)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+                    continue;
+
+                builder.Append(char.IsLetterOrDigit(character) ? char.ToLowerInvariant(character) : ' ');
+            }
+
+            return builder.ToString()
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(token => !StopWords.Contains(token))
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+        }
+
         private async Task<string> CallGeminiApiAsync(string apiUrl, string apiKey, string systemPrompt, IReadOnlyList<ChatTurn> conversation)
         {
             // Nunca incluir la clave en la URL: HttpClient registra las URI en sus logs.
@@ -230,9 +365,9 @@ B) Mantener una conversación fluida y natural con el usuario e interactuar sobr
             string responseString;
             int statusCode;
 
-            // El presupuesto incluye todos los intentos y sus pausas, no solo cada petición.
-            using var primaryCts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-            const int maxAttempts = 5;
+            // Presupuesto corto: si el proveedor principal falla, el respaldo responde pronto.
+            using var primaryCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            const int maxAttempts = 1;
             for (var attempt = 1; ; attempt++)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
@@ -348,11 +483,12 @@ B) Mantener una conversación fluida y natural con el usuario e interactuar sobr
             {
                 model = "openai",
                 messages,
-                temperature = 0.4
+                temperature = 0.4,
+                max_tokens = 600
             };
 
             using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-            using var fallbackCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var fallbackCts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
             using var response = await _httpClient.PostAsync("https://text.pollinations.ai/openai", content, fallbackCts.Token);
             var responseString = await response.Content.ReadAsStringAsync(fallbackCts.Token);
 

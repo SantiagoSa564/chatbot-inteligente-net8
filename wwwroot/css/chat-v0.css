@@ -117,7 +117,7 @@
 .layout #send-button:hover:not(:disabled) { background: var(--color-action-hover); }
 .composer-hint { margin-top: 8px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .disclaimer.composer-privacy { margin: 12px auto 0; color: var(--muted); font-size: 10px; line-height: 1.5; text-align: center; text-wrap: balance; }
-.layout .typing-status { width: min(880px, 100%); margin: 0 auto; padding: 8px 40px 0; color: var(--muted); font-size: 12px; }
+.layout .typing-status { width: 100%; margin: 0 0 8px; padding: 0 4px; color: var(--muted); font-size: 12px; }
 .layout .typing-status::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--accent); }
 .layout #chat-messages-container { display: grid; gap: 32px; }
 .layout .msg-row { display: flex; flex-direction: column; min-width: 0; margin: 0; font-size: 15px; line-height: 1.75; }
@@ -218,7 +218,7 @@ dialog::backdrop { backdrop-filter: blur(4px); }
   .layout .composer textarea { min-height: 44px; height: 44px; font-size: 16px; }
   .layout .message-body { font-size: 15px; }
   .layout .msg-row.user { max-width: 94%; }
-  .layout .typing-status { padding: 8px 20px 0; }
+  .layout .typing-status { padding: 0 4px; }
   .admin-navigation { gap: 4px; padding: 8px 12px; }
   .admin-navigation .nav-tab, .admin-navigation .btn { flex: 1; min-width: 100px; padding: 8px; font-size: 11px; }
   .admin-shell > #view-faqs, .admin-shell > #view-sql { padding: 16px; }
@@ -305,7 +305,7 @@ dialog::backdrop { backdrop-filter: blur(4px); }
 .chat-panel:has(#chat-welcome:not([hidden])) #chat-messages-container { display: none; }
 .layout .chat-panel:not(.hub-composer) > .composer-wrap { width: min(1000px, 100%); padding-right: 48px; padding-left: 48px; }
 .layout #chat-messages-container { max-width: 904px; margin: 0 auto; }
-.layout .typing-status { width: min(1000px, 100%); padding-left: 48px; }
+.layout .typing-status { width: 100%; padding-left: 4px; }
 .admin-navigation { padding-right: 32px; padding-left: 32px; }
 @media (max-width: 1099px) {
   .chat-wrap { padding: 32px; }
@@ -352,7 +352,7 @@ dialog::backdrop { backdrop-filter: blur(4px); }
   .layout .chat-panel:not(.hub-composer) > .composer-wrap { padding: 12px 16px; }
   .layout .composer textarea { height: 44px; }
   .composer-hint { font-size: 9px; }
-  .layout .typing-status { padding-left: 24px; }
+  .layout .typing-status { padding-left: 4px; }
   .admin-navigation { padding: 8px 12px; }
 }
 @media (max-height: 650px) {
