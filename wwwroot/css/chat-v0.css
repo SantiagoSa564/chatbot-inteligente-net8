@@ -365,15 +365,16 @@ dialog::backdrop { backdrop-filter: blur(4px); }
 /* Pantallas de escritorio con poca altura: el compositor vive en la columna
    izquierda y las sugerencias conservan su espacio sin superposición. */
 @media (min-width: 1100px) and (max-height: 739px) {
-  .layout .chat-wrap { padding-top: 24px; padding-bottom: 20px; }
-  .layout .hero { padding-top: 0; }
-  .layout .hero .eyebrow { margin-bottom: 14px; }
-  .layout .hero h2 { margin-bottom: 12px; font-size: 42px; letter-spacing: -1.8px; }
-  .layout .hero-copy > p { font-size: 16px; }
+  .layout .chat-wrap { display: flex; flex-direction: column; min-height: 100%; padding-top: 24px; padding-bottom: 20px; }
+  .layout .chat-welcome { flex: 1; align-items: stretch; }
+  .layout .hero { display: flex; flex-direction: column; padding-top: 0; }
+  .layout .hero .eyebrow { margin-bottom: 18px; }
+  .layout .hero h2 { margin-bottom: 16px; font-size: 60px; letter-spacing: -2.2px; }
+  .layout .hero-copy > p { font-size: 17px; }
   .layout .welcome-reference { padding-top: 0; padding-bottom: 0; }
   .layout .suggest-head { margin-bottom: 8px; }
   .layout .suggestion-card { min-height: 84px; padding: 12px 4px; }
-  #welcome-composer-slot { margin-top: 48px; }
+  #welcome-composer-slot { margin-top: auto; padding-top: 28px; }
   .layout .hub-composer .composer { padding: 14px 16px 10px; }
   .layout .hub-composer .composer textarea { height: 48px; }
   .layout .hub-composer .composer-privacy { margin-top: 10px; }
