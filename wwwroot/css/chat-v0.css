@@ -373,7 +373,7 @@ dialog::backdrop { backdrop-filter: blur(4px); }
   .layout .welcome-reference { padding-top: 0; padding-bottom: 0; }
   .layout .suggest-head { margin-bottom: 8px; }
   .layout .suggestion-card { min-height: 84px; padding: 12px 4px; }
-  #welcome-composer-slot { margin-top: 14px; }
+  #welcome-composer-slot { margin-top: 48px; }
   .layout .hub-composer .composer { padding: 14px 16px 10px; }
   .layout .hub-composer .composer textarea { height: 48px; }
   .layout .hub-composer .composer-privacy { margin-top: 10px; }
